@@ -50,6 +50,9 @@ services:
       - key: BACKEND_CORS_ORIGINS
         value: https://jannidhi-frontend.onrender.com
 
+  # Note: Render 'worker' and 'cron' services require a paid plan (minimum 'starter').
+  # If deploying strictly on Render Free Tier, you may omit/comment the 'worker' and 'cron'
+  # entries below and trigger synchronization from the /admin portal or an external cron.
   - type: worker
     name: jannidhi-worker
     runtime: python
