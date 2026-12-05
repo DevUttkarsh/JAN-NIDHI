@@ -1,0 +1,125 @@
+# Render Blueprint for JAN NIDHI — National Government Fund Tracking & Accountability Platform
+databases:
+  - name: jannidhi-postgres
+    plan: free
+    databaseName: jannidhi
+    user: jannidhi
+
+services:
+  - type: keyvalue
+    name: jannidhi-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: jannidhi-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: alembic upgrade head && python -m app.database.seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jannidhi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: AI_PROVIDER
+        value: fallback
+      - key: BACKEND_CORS_ORIGINS
+        value: https://jannidhi-frontend.onrender.com
+
+  - type: worker
+    name: jannidhi-worker
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: celery -A app.workers.celery_app worker --loglevel=info
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jannidhi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: jannidhi-backend
+          envVarKey: SECRET_KEY
+
+  - type: cron
+    name: jannidhi-sync-cron
+    runtime: python
+    rootDir: backend
+    plan: starter
+    schedule: "0 */6 * * *"
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python -m app.workers.sync_scheduler
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jannidhi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: jannidhi-redis
+          property: connectionString
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: jannidhi-backend
+          envVarKey: SECRET_KEY
+
+  - type: web
+    name: jannidhi-frontend
+    runtime: node
+    rootDir: frontend
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://jannidhi-backend.onrender.com/api/v1
