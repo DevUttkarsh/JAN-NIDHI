@@ -50,69 +50,69 @@ services:
       - key: BACKEND_CORS_ORIGINS
         value: https://jannidhi-frontend.onrender.com
 
-  # Note: Render 'worker' and 'cron' services require a paid plan (minimum 'starter').
-  # If deploying strictly on Render Free Tier, you may omit/comment the 'worker' and 'cron'
-  # entries below and trigger synchronization from the /admin portal or an external cron.
-  - type: worker
-    name: jannidhi-worker
-    runtime: python
-    rootDir: backend
-    plan: starter
-    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: celery -A app.workers.celery_app worker --loglevel=info
-    envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.7"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: jannidhi-postgres
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: jannidhi-redis
-          property: connectionString
-      - key: CELERY_BROKER_URL
-        fromService:
-          type: keyvalue
-          name: jannidhi-redis
-          property: connectionString
-      - key: CELERY_RESULT_BACKEND
-        fromService:
-          type: keyvalue
-          name: jannidhi-redis
-          property: connectionString
-      - key: SECRET_KEY
-        fromService:
-          type: web
-          name: jannidhi-backend
-          envVarKey: SECRET_KEY
-
-  - type: cron
-    name: jannidhi-sync-cron
-    runtime: python
-    rootDir: backend
-    plan: starter
-    schedule: "0 */6 * * *"
-    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: python -m app.workers.sync_scheduler
-    envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.7"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: jannidhi-postgres
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: jannidhi-redis
-          property: connectionString
-      - key: SECRET_KEY
-        fromService:
-          type: web
-          name: jannidhi-backend
-          envVarKey: SECRET_KEY
+  # Render 'worker' and 'cron' services require a paid plan (minimum 'starter').
+  # Commented out below so Render Free Tier Blueprint deploys cleanly with web + postgres + keyvalue.
+  # Uncomment these services when upgrading to Render Starter+.
+  # - type: worker
+  #   name: jannidhi-worker
+  #   runtime: python
+  #   rootDir: backend
+  #   plan: starter
+  #   buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+  #   startCommand: celery -A app.workers.celery_app worker --loglevel=info
+  #   envVars:
+  #     - key: PYTHON_VERSION
+  #       value: "3.12.7"
+  #     - key: DATABASE_URL
+  #       fromDatabase:
+  #         name: jannidhi-postgres
+  #         property: connectionString
+  #     - key: REDIS_URL
+  #       fromService:
+  #         type: keyvalue
+  #         name: jannidhi-redis
+  #         property: connectionString
+  #     - key: CELERY_BROKER_URL
+  #       fromService:
+  #         type: keyvalue
+  #         name: jannidhi-redis
+  #         property: connectionString
+  #     - key: CELERY_RESULT_BACKEND
+  #       fromService:
+  #         type: keyvalue
+  #         name: jannidhi-redis
+  #         property: connectionString
+  #     - key: SECRET_KEY
+  #       fromService:
+  #         type: web
+  #         name: jannidhi-backend
+  #         envVarKey: SECRET_KEY
+  #
+  # - type: cron
+  #   name: jannidhi-sync-cron
+  #   runtime: python
+  #   rootDir: backend
+  #   plan: starter
+  #   schedule: "0 */6 * * *"
+  #   buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+  #   startCommand: python -m app.workers.sync_scheduler
+  #   envVars:
+  #     - key: PYTHON_VERSION
+  #       value: "3.12.7"
+  #     - key: DATABASE_URL
+  #       fromDatabase:
+  #         name: jannidhi-postgres
+  #         property: connectionString
+  #     - key: REDIS_URL
+  #       fromService:
+  #         type: keyvalue
+  #         name: jannidhi-redis
+  #         property: connectionString
+  #     - key: SECRET_KEY
+  #       fromService:
+  #         type: web
+  #         name: jannidhi-backend
+  #         envVarKey: SECRET_KEY
 
   - type: web
     name: jannidhi-frontend
