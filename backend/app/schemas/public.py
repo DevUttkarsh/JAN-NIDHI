@@ -89,16 +89,23 @@ class ProjectMapMarkerSchema(BaseModel):
     id: UUID
     project_code: str
     name: str
+    category: str
     status: str
     department_name: str
+    scheme_name: str | None = None
     state_name: str
     district_name: str | None
     latitude: float
     longitude: float
     coordinate_source: str | None
+    sanctioned: Decimal
     released: Decimal
     recorded_expenditure: Decimal
     official_physical_progress_pct: float | None
+    evidence_count: int = 0
+    primary_evidence_title: str | None = None
+    primary_evidence_excerpt: str | None = None
+    source_url: str | None = None
     last_synced_at: datetime | None
 
 
@@ -114,6 +121,7 @@ class DocumentItemSchema(BaseModel):
     file_url: str
     mime_type: str
     published_date: date | None
+    extracted_text: str | None = None
     verification_status: str
     source_name: str | None = None
     source_url: str | None = None

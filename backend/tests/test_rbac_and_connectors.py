@@ -171,3 +171,31 @@ def test_connector_raw_deduplication_and_financial_reconciliation():
         assert fin.unspent_released_balance == expected_unspent
         assert fin.adjustments == Decimal("4500000.00")
         db.rollback()
+
+
+def test_citizen_otp_login_and_60s_cooldown(client):
+    req1 = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "otp_citizen@example.com", "full_name": "OTP Citizen", "purpose": "login"},
+    )
+    assert req1.status_code == 200
+    body1 = req1.json()
+    assert body1["resend_cooldown_seconds"] == 60
+    otp_code = body1["dev_otp_preview"]
+    assert otp_code and len(otp_code) == 6
+
+    # Immediate resend must be blocked by 60-second cooldown
+    req2 = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "otp_citizen@example.com", "purpose": "login"},
+    )
+    assert req2.status_code == 429
+
+    # Verify OTP logs citizen in and returns JWT
+    ver = client.post(
+        "/api/v1/auth/otp/verify",
+        json={"email": "otp_citizen@example.com", "otp_code": otp_code, "full_name": "OTP Citizen"},
+    )
+    assert ver.status_code == 200
+    assert ver.json()["role"] == "public_citizen"
+    assert ver.json()["access_token"]

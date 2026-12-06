@@ -18,6 +18,7 @@ from app.models import (
     ProjectContract,
     ProjectMilestone,
     ProjectProgress,
+    RawApiRecord,
     Scheme,
     State,
     VerificationRecord,
@@ -119,6 +120,7 @@ def get_project_detail(db: Session, project_id_or_code: str) -> dict | None:
     scheme = db.get(Scheme, proj.scheme_id) if proj.scheme_id else None
     gov_level = db.get(GovernmentLevel, proj.government_level_id)
     source = db.get(GovernmentSource, proj.source_id) if proj.source_id else None
+    raw_record = db.get(RawApiRecord, proj.raw_record_id) if proj.raw_record_id else None
 
     contract_rows = db.execute(
         select(ProjectContract, Contractor)
@@ -161,6 +163,7 @@ def get_project_detail(db: Session, project_id_or_code: str) -> dict | None:
         "id": str(proj.id),
         "project_code": proj.project_code,
         "name": proj.name,
+        "category": proj.category,
         "description": proj.description,
         "status": proj.status,
         "government_level": gov_level.name if gov_level else None,
@@ -227,6 +230,8 @@ def get_project_detail(db: Session, project_id_or_code: str) -> dict | None:
                 "document_type": d.document_type,
                 "file_url": d.file_url,
                 "published_date": d.published_date.isoformat() if d.published_date else None,
+                "extracted_text": d.extracted_text,
+                "source_url": d.source_url,
                 "verification_status": d.verification_status,
             }
             for d in documents
@@ -239,6 +244,7 @@ def get_project_detail(db: Session, project_id_or_code: str) -> dict | None:
             "fetched_at": proj.fetched_at.isoformat() if proj.fetched_at else None,
             "last_synced_at": proj.last_synced_at.isoformat() if proj.last_synced_at else None,
             "verification_status": proj.verification_status,
+            "raw_record_payload": raw_record.raw_payload if raw_record else None,
         },
         "review_annotations": [
             {

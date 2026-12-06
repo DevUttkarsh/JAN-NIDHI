@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: str = ""
     S3_REGION: str = "ap-south-1"
 
+    # Email / OTP Delivery (SMTP or Resend)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "noreply@jannidhi.org"
+    RESEND_API_KEY: str = ""
+    OTP_EXPIRY_SECONDS: int = 300
+    OTP_RESEND_COOLDOWN_SECONDS: int = 60
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { PublicShell } from "@/components/layout/PublicShell";
 
 export const metadata: Metadata = {
@@ -12,11 +13,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen font-sans antialiased">
-        <QueryProvider>
-          <PublicShell>{children}</PublicShell>
-        </QueryProvider>
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen font-sans antialiased transition-colors">
+        <ThemeProvider>
+          <QueryProvider>
+            <PublicShell>{children}</PublicShell>
+          </QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

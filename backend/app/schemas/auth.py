@@ -16,6 +16,27 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8)
 
 
+class OtpRequestPayload(BaseModel):
+    email: EmailStr
+    full_name: str | None = Field(default=None, max_length=180)
+    purpose: str = Field(default="login", pattern="^(login|signup)$")
+
+
+class OtpVerifyPayload(BaseModel):
+    email: EmailStr
+    otp_code: str = Field(min_length=6, max_length=6, pattern="^\\d{6}$")
+    full_name: str | None = Field(default=None, max_length=180)
+
+
+class OtpRequestResponse(BaseModel):
+    message: str
+    email: EmailStr
+    expires_in_seconds: int
+    resend_cooldown_seconds: int
+    email_sent: bool
+    dev_otp_preview: str | None = None
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

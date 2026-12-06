@@ -48,6 +48,7 @@ def list_documents(
             "file_url": doc.file_url,
             "mime_type": doc.mime_type,
             "published_date": doc.published_date,
+            "extracted_text": doc.extracted_text,
             "verification_status": doc.verification_status,
             "source_name": srcname,
             "source_url": doc.source_url,

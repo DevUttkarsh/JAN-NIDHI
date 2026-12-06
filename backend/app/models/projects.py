@@ -38,6 +38,9 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, SourceTracea
 
     project_code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(280), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(
+        String(64), default="infrastructure", nullable=False, index=True
+    )  # road | building | water_supply | drainage | health | education | infrastructure
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     government_level_id: Mapped[uuid.UUID] = mapped_column(
