@@ -36,7 +36,11 @@ from app.schemas.admin import (
     VerificationCreateRequest,
 )
 from app.services.document_service import register_approved_document, upload_to_object_storage
-from app.services.sync_service import list_sync_history, trigger_connector_sync
+from app.services.sync_service import (
+    list_sync_history,
+    sync_all_enabled_connectors,
+    trigger_connector_sync,
+)
 
 router = APIRouter(prefix="/admin", tags=["Administrative Portal"])
 
@@ -209,6 +213,26 @@ async def trigger_sync(
     )
     db.commit()
     return res
+
+
+@router.post("/sync-all")
+async def trigger_sync_all(
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(PermissionCode.RUN_SYNC)),
+):
+    summary = await sync_all_enabled_connectors(db)
+    record_audit_log(
+        db,
+        actor=actor,
+        action="trigger_sync_all",
+        resource_type="api_connector",
+        resource_id="all",
+        after_state={"connector_count": len(summary.get("connectors", []))},
+        request=request,
+    )
+    db.commit()
+    return summary
 
 
 @router.get("/sync-history")

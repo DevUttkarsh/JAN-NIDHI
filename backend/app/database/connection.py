@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -14,9 +14,11 @@ class Base(DeclarativeBase):
 def _build_engine():
     settings = get_settings()
     url = settings.DATABASE_URL
-    connect_args = {}
+    connect_args: dict[str, object] = {}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
+    elif "pooler.supabase.com" in url or ":6543/" in url or "pgbouncer=true" in url:
+        connect_args = {"prepare_threshold": None}
     engine = create_engine(
         url,
         pool_pre_ping=True,
@@ -62,3 +64,41 @@ def check_database_health() -> dict[str, str | bool]:
     except Exception as exc:  # noqa: BLE001
         logger.error("Database health check failed: %s", exc)
         return {"healthy": False, "dialect": engine.dialect.name, "error": str(exc)}
+
+
+def ensure_runtime_auth_schema() -> None:
+    """Safely add phone/OTP columns when running against an older local DB without Alembic."""
+    inspector = inspect(engine)
+    dialect = engine.dialect.name
+    with engine.begin() as conn:
+        if inspector.has_table("users"):
+            user_cols = {c["name"] for c in inspector.get_columns("users")}
+            if "phone_number" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN phone_number VARCHAR(32)"))
+                conn.execute(
+                    text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number)")
+                )
+            if dialect == "postgresql":
+                conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
+
+        if inspector.has_table("otp_codes"):
+            otp_cols = {c["name"] for c in inspector.get_columns("otp_codes")}
+            if "phone_number" not in otp_cols:
+                conn.execute(text("ALTER TABLE otp_codes ADD COLUMN phone_number VARCHAR(32)"))
+                conn.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_otp_codes_phone_number ON otp_codes (phone_number)")
+                )
+            if "channel" not in otp_cols:
+                conn.execute(
+                    text("ALTER TABLE otp_codes ADD COLUMN channel VARCHAR(16) NOT NULL DEFAULT 'email'")
+                )
+            if "target" not in otp_cols:
+                conn.execute(
+                    text("ALTER TABLE otp_codes ADD COLUMN target VARCHAR(255) NOT NULL DEFAULT ''")
+                )
+                conn.execute(
+                    text("UPDATE otp_codes SET target = LOWER(COALESCE(email, '')) WHERE target = ''")
+                )
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_otp_codes_target ON otp_codes (target)"))
+            if dialect == "postgresql":
+                conn.execute(text("ALTER TABLE otp_codes ALTER COLUMN email DROP NOT NULL"))

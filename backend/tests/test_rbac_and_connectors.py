@@ -199,3 +199,205 @@ def test_citizen_otp_login_and_60s_cooldown(client):
     assert ver.status_code == 200
     assert ver.json()["role"] == "public_citizen"
     assert ver.json()["access_token"]
+
+    # Case-insensitive email login works cleanly
+    ver2_req = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "OTP_Case@Example.com", "purpose": "signup"},
+    )
+    assert ver2_req.status_code == 200
+    ver2_code = ver2_req.json()["dev_otp_preview"]
+    reg2 = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Case Citizen",
+            "email": "otp_case@example.com",
+            "password": "StrongPassword123!",
+            "otp_code": ver2_code,
+            "otp_channel": "email",
+        },
+    )
+    assert reg2.status_code == 201
+    assert reg2.json()["email"] == "otp_case@example.com"
+
+    login_case = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "OTP_CASE@EXAMPLE.COM", "password": "StrongPassword123!"},
+    )
+    assert login_case.status_code == 200
+
+
+def test_phone_otp_signup_and_login_flow(client, monkeypatch):
+    # Request OTP for a 10-digit Indian phone number (auto-normalized to +91)
+    req = client.post(
+        "/api/v1/auth/otp/request",
+        json={"channel": "phone", "phone_number": "9876543210", "purpose": "signup"},
+    )
+    assert req.status_code == 200
+    body = req.json()
+    assert body["channel"] == "phone"
+    assert body["phone_number"] == "+919876543210"
+    otp_code = body["dev_otp_preview"]
+    assert otp_code and len(otp_code) == 6
+
+    # Sign up with verified Phone OTP
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Phone Citizen",
+            "phone_number": "9876543210",
+            "password": "PhonePassword123!",
+            "otp_code": otp_code,
+            "otp_channel": "phone",
+        },
+    )
+    assert reg.status_code == 201
+    reg_body = reg.json()
+    assert reg_body["phone_number"] == "+919876543210"
+    assert reg_body["email"] is None
+    assert reg_body["access_token"]
+
+    # Duplicate phone signup OTP request must be blocked with 409
+    dup_req = client.post(
+        "/api/v1/auth/otp/request",
+        json={"channel": "phone", "phone_number": "+91 98765 43210", "purpose": "signup"},
+    )
+    assert dup_req.status_code == 409
+
+    # Login with phone number + password
+    pwd_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "9876543210", "password": "PhonePassword123!"},
+    )
+    assert pwd_login.status_code == 200
+    assert pwd_login.json()["phone_number"] == "+919876543210"
+
+    # Production mode requires real email/SMS delivery unless OTP_ALLOW_PREVIEW_FALLBACK=true
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("OTP_ALLOW_PREVIEW_FALLBACK", "false")
+    get_settings.cache_clear()
+    try:
+        prod_fail = client.post(
+            "/api/v1/auth/otp/request",
+            json={"channel": "phone", "phone_number": "9123456780", "purpose": "login"},
+        )
+        assert prod_fail.status_code == 503
+    finally:
+        monkeypatch.setenv("ENVIRONMENT", "test")
+        get_settings.cache_clear()
+
+    # Simulated SMS provider delivery succeeds in production mode
+    async def fake_send_sms(to_phone: str, otp_code: str, message_text: str):
+        assert to_phone == "+919123456780"
+        assert len(otp_code) == 6
+        return {"sent": True, "provider": "twilio"}
+
+    monkeypatch.setattr("app.api.routes.auth.send_sms_otp", fake_send_sms)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    get_settings.cache_clear()
+    try:
+        prod_ok = client.post(
+            "/api/v1/auth/otp/request",
+            json={"channel": "phone", "phone_number": "9123456780", "purpose": "login"},
+        )
+        assert prod_ok.status_code == 200
+        assert prod_ok.json()["sms_sent"] is True
+        assert prod_ok.json()["delivered"] is True
+        assert prod_ok.json()["dev_otp_preview"] is None
+    finally:
+        monkeypatch.setenv("ENVIRONMENT", "test")
+        get_settings.cache_clear()
+
+
+async def test_nvidia_nim_provider_and_fallback(monkeypatch):
+    import httpx
+
+    from app.ai.llm_provider import LLMProvider
+
+    # Without NVIDIA_API_KEY, provider falls back cleanly
+    monkeypatch.setenv("AI_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "")
+    get_settings.cache_clear()
+    text, used = await LLMProvider().generate(
+        system_prompt="sys",
+        user_prompt="usr",
+        fallback_answer="grounded fallback",
+    )
+    assert text == "grounded fallback"
+    assert used == "database_grounded_fallback"
+
+    # With NVIDIA_API_KEY, sends OpenAI-compatible payload to integrate.api.nvidia.com
+    captured = {}
+
+    class DummyResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Verified NIM reply"}}]}
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["json"] = json
+            return DummyResp()
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test-key")
+    monkeypatch.setattr(httpx, "AsyncClient", DummyClient)
+    get_settings.cache_clear()
+    try:
+        text2, used2 = await LLMProvider().generate(
+            system_prompt="sys",
+            user_prompt="usr",
+            fallback_answer="grounded fallback",
+        )
+        assert text2 == "Verified NIM reply"
+        assert used2 == "nvidia:moonshotai/kimi-k3.1-pro"
+        assert captured["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
+        assert captured["json"]["model"] == "moonshotai/kimi-k3.1-pro"
+        assert captured["json"]["reasoning_effort"] == "low"
+        assert captured["headers"]["Authorization"] == "Bearer nvapi-test-key"
+    finally:
+        monkeypatch.setenv("AI_PROVIDER", "fallback")
+        monkeypatch.setenv("NVIDIA_API_KEY", "")
+        get_settings.cache_clear()
+
+
+def test_connector_persists_normalized_project_and_financials():
+    from app.models import ApiConnector, FundAllocation, FundRelease
+    from app.services.open_data_ingestion import persist_normalized_project_record
+
+    with SessionLocal() as db:
+        src = db.scalar(select(GovernmentSource).where(GovernmentSource.code == "DATA_GOV_IN"))
+        conn_row = db.scalar(select(ApiConnector).where(ApiConnector.source_id == src.id))
+        dc = DataGovInConnector(db=db, source=src, connector=conn_row)
+        sample = {
+            "id": "OGD-UNIT-99",
+            "state": "Odisha",
+            "district": "Khordha",
+            "scheme": "Jal Jeevan Mission (Har Ghar Jal)",
+            "project_name": "Khordha Rural Water Phase III Sync",
+            "allocated": "25000000.00",
+            "released": "12000000.00",
+            "expenditure": "9000000.00",
+            "financial_year": "2025-26",
+        }
+        raw = dc.save_raw_record("OGD-UNIT-99", sample)
+        norm = dc.normalize_data(sample)
+        outcome = persist_normalized_project_record(db, source=src, normalized=norm, raw_record=raw)
+        assert outcome == "inserted"
+        proj = db.scalar(select(Project).where(Project.external_record_id == "OGD-UNIT-99"))
+        assert proj is not None
+        assert db.scalar(select(FundAllocation).where(FundAllocation.project_id == proj.id)) is not None
+        assert db.scalar(select(FundRelease).where(FundRelease.project_id == proj.id)) is not None
+        db.rollback()

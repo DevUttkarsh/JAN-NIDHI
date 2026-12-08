@@ -147,6 +147,15 @@ export default function AdminPortalPage() {
     },
   });
 
+  const syncAllMutation = useMutation({
+    mutationFn: () => apiFetch<{ open_public_feed?: { records_fetched?: number } }>("/admin/sync-all", { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-connectors"] });
+      qc.invalidateQueries({ queryKey: ["admin-sync-history"] });
+      qc.invalidateQueries({ queryKey: ["admin-overview"] });
+    },
+  });
+
   const toggleConnectorMutation = useMutation({
     mutationFn: ({ id, is_enabled }: { id: string; is_enabled: boolean }) =>
       apiFetch(`/admin/connectors/${id}`, {
@@ -561,6 +570,33 @@ export default function AdminPortalPage() {
 
         {(active === "connectors" || active === "sync") && (
           <div className="space-y-3">
+            <Card>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+                <div>
+                  <div className="font-semibold text-navy-900">
+                    Live Open-Data &amp; Connector Sync
+                  </div>
+                  <div className="text-slate-500">
+                    Fetches live official datasets from data.gov.in &amp; World Bank India API,
+                    plus any configured OGD/IFMS/PFMS/PAIMANA endpoints.
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => syncAllMutation.mutate()}
+                  disabled={syncAllMutation.isPending}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />{" "}
+                  {syncAllMutation.isPending ? "Syncing..." : "Fetch Live Open Data & Sync All"}
+                </Button>
+              </CardContent>
+            </Card>
+            {syncAllMutation.isSuccess && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                Live sync completed ({syncAllMutation.data?.open_public_feed?.records_fetched ?? 0}{" "}
+                open-data catalog &amp; fiscal records processed).
+              </div>
+            )}
             {connectors.map((c) => (
               <Card key={c.id}>
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
@@ -956,6 +992,7 @@ export default function AdminPortalPage() {
                   className="max-w-xs"
                 >
                   <option value="fallback">Database-Grounded Fallback (Zero Key)</option>
+                  <option value="nvidia">NVIDIA NIM (moonshotai/kimi-k3.1-pro)</option>
                   <option value="hosted_openai">Hosted OpenAI-Compatible API</option>
                   <option value="ollama">Local / Self-Hosted Ollama</option>
                 </Select>

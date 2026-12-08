@@ -48,7 +48,8 @@ class RolePermission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "users"
 
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True, index=True)
+    phone_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True, index=True)
     full_name: Mapped[str] = mapped_column(String(180), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(
@@ -130,11 +131,14 @@ class PlatformSetting(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class OtpCode(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Stores hashed one-time passcodes with expiry and 60s resend cooldown."""
+    """Stores hashed one-time passcodes for email or phone with expiry and 60s resend cooldown."""
 
     __tablename__ = "otp_codes"
 
-    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    phone_number: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    channel: Mapped[str] = mapped_column(String(16), default="email", nullable=False)  # email | phone
+    target: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     purpose: Mapped[str] = mapped_column(String(32), default="login", nullable=False)  # login | signup
     code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

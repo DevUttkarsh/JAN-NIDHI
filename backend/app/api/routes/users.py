@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import record_audit_log, require_permission
@@ -24,6 +24,7 @@ def list_users(
         {
             "id": str(u.id),
             "email": u.email,
+            "phone_number": u.phone_number,
             "full_name": u.full_name,
             "role": u.role.code if u.role else None,
             "role_name": u.role.name if u.role else None,
@@ -41,14 +42,15 @@ def create_user(
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission(PermissionCode.MANAGE_USERS)),
 ):
-    if db.scalar(select(User).where(User.email == payload.email)):
+    email_norm = payload.email.strip().lower()
+    if db.scalar(select(User).where(func.lower(User.email) == email_norm)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User already exists")
     role = db.scalar(select(Role).where(Role.code == payload.role_code))
     if not role:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role code")
 
     user = User(
-        email=payload.email,
+        email=email_norm,
         full_name=payload.full_name,
         password_hash=hash_password(payload.password),
         role_id=role.id,

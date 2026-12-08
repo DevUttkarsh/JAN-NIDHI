@@ -27,7 +27,7 @@ const PIE_COLORS = ["#0f2942", "#15803d", "#d97706", "#dc2626", "#64748b"];
 export default function NationalDashboardPage() {
   const [fy, setFy] = useState("");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["national-dashboard", fy],
     queryFn: () =>
       apiFetch<any>(`/dashboard/overview${fy ? `?financial_year=${encodeURIComponent(fy)}` : ""}`),
@@ -50,6 +50,12 @@ export default function NationalDashboardPage() {
       />
 
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-8">
+        {isError && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
+            <strong>Unable to load dashboard metrics:</strong>{" "}
+            {error instanceof Error ? error.message : "Backend API request failed."}
+          </div>
+        )}
         {/* 8 Required KPIs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>

@@ -446,6 +446,26 @@ def seed_all(db: Session) -> None:
         ("CH", "Chandigarh", "chandigarh-dist", "0401", 30.7333, 76.7794, "Chandigarh Urban", "Municipal Corporation Chandigarh", "municipal_corporation"),
         ("PY", "Puducherry", "puducherry-dist", "3401", 11.9416, 79.8083, "Oulgaret Commune", "Puducherry Municipality", "municipality"),
         ("AN", "South Andaman", "south-andaman", "3501", 11.6234, 92.7265, "Ferrargunj Block", "Port Blair Municipal Council", "municipality"),
+        # Secondary major districts across integrated States
+        ("MH", "Mumbai Suburban", "mumbai-suburban", "2703", 19.1136, 72.8697, "Andheri Taluka", "Brihanmumbai Municipal Corporation", "municipal_corporation"),
+        ("MH", "Nashik", "nashik", "2704", 19.9975, 73.7898, "Nashik Block", "Nashik Municipal Corporation", "municipal_corporation"),
+        ("UP", "Kanpur Nagar", "kanpur-nagar", "0903", 26.4499, 80.3319, "Kalyanpur Block", "Kanpur Municipal Corporation", "municipal_corporation"),
+        ("UP", "Prayagraj", "prayagraj", "0904", 25.4358, 81.8463, "Phulpur Block", "Prayagraj Municipal Corporation", "municipal_corporation"),
+        ("TN", "Coimbatore", "coimbatore", "3302", 11.0168, 76.9558, "Pollachi Block", "Coimbatore City Municipal Corporation", "municipal_corporation"),
+        ("TN", "Madurai", "madurai", "3303", 9.9252, 78.1198, "Melur Block", "Madurai Corporation", "municipal_corporation"),
+        ("KA", "Mysuru", "mysuru", "2902", 12.2958, 76.6394, "Nanjangud Taluk", "Mysuru City Corporation", "municipal_corporation"),
+        ("GJ", "Surat", "surat", "2402", 21.1702, 72.8311, "Choryasi Taluka", "Surat Municipal Corporation", "municipal_corporation"),
+        ("RJ", "Udaipur", "udaipur", "0802", 24.5854, 73.7125, "Girwa Block", "Udaipur Municipal Corporation", "municipal_corporation"),
+        ("WB", "Howrah", "howrah", "1902", 22.5958, 88.2636, "Uluberia Block", "Howrah Municipal Corporation", "municipal_corporation"),
+        ("MP", "Indore", "indore", "2302", 22.7196, 75.8577, "Mhow Block", "Indore Municipal Corporation", "municipal_corporation"),
+        ("TS", "Warangal", "warangal", "3602", 17.9689, 79.5941, "Hanamkonda Mandal", "Greater Warangal Municipal Corporation", "municipal_corporation"),
+        ("AP", "Visakhapatnam", "visakhapatnam", "2802", 17.6868, 83.2185, "Bheemunipatnam Mandal", "Greater Visakhapatnam Municipal Corporation", "municipal_corporation"),
+        ("KL", "Ernakulam", "ernakulam", "3202", 9.9816, 76.2999, "Aluva Block", "Kochi Municipal Corporation", "municipal_corporation"),
+        ("PB", "Amritsar", "amritsar", "0302", 31.6340, 74.8723, "Ajnala Block", "Amritsar Municipal Corporation", "municipal_corporation"),
+        ("HR", "Faridabad", "faridabad", "0602", 28.4089, 77.3178, "Ballabgarh Block", "Municipal Corporation Faridabad", "municipal_corporation"),
+        ("OD", "Ganjam", "ganjam", "2103", 19.3149, 84.7941, "Chhatrapur Block", "Berhampur Municipal Corporation", "municipal_corporation"),
+        ("BR", "Muzaffarpur", "muzaffarpur", "1003", 26.1197, 85.3910, "Kanti Block", "Muzaffarpur Municipal Corporation", "municipal_corporation"),
+        ("AS", "Dibrugarh", "dibrugarh", "1802", 27.4728, 94.9120, "Barbaruah Block", "Dibrugarh Municipal Corporation", "municipal_corporation"),
     ]
     districts_by_name: dict[str, District] = {}
     blocks_by_district: dict[str, Block] = {}
@@ -537,6 +557,10 @@ def seed_all(db: Session) -> None:
         ("Maharashtra Urban Water & Transit Infrastructure Mission", "MH-UWIM", "MH-UDD", "state", "MH", "Maharashtra ULBs", "2025-26", mh_src, "Municipal water pipeline rehabilitation and urban mobility works."),
         ("Mukhyamantri Gram Sampark Yojana (Bihar)", "BR-MMGSY", "BR-RWD", "state", "BR", "Bihar", "2025-26", br_src, "Rural link roads connecting panchayats to district markets."),
         ("Northeast Special Infrastructure Development Scheme", "NESIDS", "MORD", "central", None, "North Eastern States", "2025-26", paimana, "Bridges, water supply, and hill connectivity across Northeast India."),
+        ("Smart Cities Mission (SCM)", "SMART-CITY", "MOHUA", "central", None, "100 Smart Cities (All India)", "2025-26", municipal_src, "Integrated command centers, urban mobility, smart water, and public spaces."),
+        ("Swachh Bharat Mission — Grameen (Phase II)", "SBM-G", "DDWS", "central", None, "All India (Gram Panchayats)", "2025-26", egram, "Solid and liquid waste management, ODF-Plus infrastructure in villages."),
+        ("Pradhan Mantri Awaas Yojana — Gramin (PMAY-G)", "PMAY-G", "MORD", "central", None, "All India (Rural)", "2025-26", ogd, "Pucca rural housing assistance with basic amenities."),
+        ("MGNREGA Rural Asset & Water Conservation Works", "MGNREGA-IN", "MORD", "central", None, "All India (Gram Panchayats)", "2025-26", egram, "Rural employment, water harvesting ponds, check dams, and rural connectivity."),
     ]
     schemes_by_code: dict[str, Scheme] = {}
     for sname, scode, dept_code, lvl_code, st_code, cov, fyl, src, desc in scheme_specs:
@@ -765,6 +789,26 @@ def seed_all(db: Session) -> None:
         ("JN-CH-2025-001", "CH", "Chandigarh", "Chandigarh Smart LED Corridor & Tertiary Water Recycling", "MOHUA", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 30.7410, 76.7820, "completed", 100.0, 64.0, 4),
         ("JN-PY-2025-001", "PY", "Puducherry", "Puducherry Oulgaret Coastal Groundwater Recharge & Drains", "MOHUA", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 11.9480, 79.7920, "in_progress", 70.0, 42.0, 6),
         ("JN-AN-2025-001", "AN", "South Andaman", "Sri Vijaya Puram Desalination & Jetty Approach Road", "MORTH", "AMRUT-2", "DATA_GOV_IN", 11.6410, 92.7350, "in_progress", 52.0, 56.0, 6),
+        # Multi-district & multi-scheme expansion across India
+        ("JN-MH-2025-003", "MH", "Mumbai Suburban", "Andheri–Versova Stormwater Pumping & Flood Resilience Basin", "MH-UDD", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 19.1240, 72.8350, "in_progress", 64.5, 275.0, 1),
+        ("JN-MH-2025-004", "MH", "Nashik", "Nashik Godavari Riverfront Smart Command & Sewage Intercept", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 20.0063, 73.7920, "in_progress", 72.0, 145.0, 1),
+        ("JN-UP-2025-003", "UP", "Kanpur Nagar", "Kanpur Integrated Command Center & Smart Road Corridor", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 26.4620, 80.3210, "in_progress", 79.0, 168.0, 5),
+        ("JN-UP-2025-004", "UP", "Prayagraj", "Prayagraj Phulpur Rural Water Conservation & Check Dams", "MORD", "MGNREGA-IN", "EGRAMSWARAJ", 25.5410, 82.0920, "completed", 100.0, 48.0, 5),
+        ("JN-TN-2025-002", "TN", "Coimbatore", "Coimbatore Lakes Ecological Restoration & Smart Mobility", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 11.0045, 76.9616, "in_progress", 75.5, 132.0, 6),
+        ("JN-TN-2025-003", "TN", "Madurai", "Madurai Vaigai Riverfront Sewerage & Heritage Precinct", "TN-MAWS", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 9.9312, 78.1245, "in_progress", 60.0, 118.0, 6),
+        ("JN-KA-2025-002", "KA", "Mysuru", "Mysuru Kabini Bulk Drinking Water & Smart Metering", "KA-PWD", "AMRUT-2", "DATA_GOV_IN", 12.2880, 76.6510, "in_progress", 69.0, 96.0, 3),
+        ("JN-GJ-2025-002", "GJ", "Surat", "Surat Tapi Riverfront Smart Traffic & Flood Telemetry", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 21.1850, 72.8190, "completed", 100.0, 190.0, 7),
+        ("JN-RJ-2025-002", "RJ", "Udaipur", "Udaipur Pichola Catchment Waste Management & Smart Streets", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 24.5764, 73.6835, "in_progress", 74.0, 88.0, 8),
+        ("JN-WB-2025-002", "WB", "Howrah", "Howrah Uluberia Rural Solid Waste & Drainage Cluster", "DDWS", "SBM-G", "EGRAMSWARAJ", 22.4720, 88.1050, "in_progress", 67.0, 52.0, 0),
+        ("JN-MP-2025-002", "MP", "Indore", "Indore 56 Dukaan Smart Urban Corridor & Bio-CNG Feeder", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 22.7244, 75.8839, "completed", 100.0, 142.0, 8),
+        ("JN-TS-2025-002", "TS", "Warangal", "Warangal Smart Streetlighting & Stormwater Outfall Grid", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 17.9820, 79.5890, "in_progress", 65.0, 94.0, 6),
+        ("JN-AP-2025-002", "AP", "Visakhapatnam", "Visakhapatnam Smart Cyclone-Resilient Power & Coastal Road", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 17.7110, 83.2980, "in_progress", 68.5, 174.0, 6),
+        ("JN-KL-2025-002", "KL", "Ernakulam", "Kochi Water Metro Terminal Access & Canal Dredging", "KL-PWD", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 9.9740, 76.2860, "in_progress", 78.0, 152.0, 3),
+        ("JN-PB-2025-002", "PB", "Amritsar", "Amritsar Heritage Zone Smart Drainage & Solar Grid", "MOHUA", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 31.6220, 74.8765, "in_progress", 62.0, 108.0, 4),
+        ("JN-HR-2025-002", "HR", "Faridabad", "Faridabad Badkhal Smart Lake & Urban Interceptor Sewer", "HR-ULB", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 28.4210, 77.2950, "in_progress", 59.0, 116.0, 4),
+        ("JN-OD-2025-003", "OD", "Ganjam", "Berhampur Rushikulya Rural Water & Sanitation Cluster", "DDWS", "SBM-G", "EGRAMSWARAJ", 19.3220, 84.8050, "in_progress", 76.0, 64.0, 0),
+        ("JN-BR-2025-003", "BR", "Muzaffarpur", "Muzaffarpur Sikandarpur Smart Lake & Rural Housing Link", "MORD", "PMAY-G", "DATA_GOV_IN", 26.1260, 85.3790, "in_progress", 61.0, 72.0, 2),
+        ("JN-AS-2025-002", "AS", "Dibrugarh", "Dibrugarh Brahmaputra Embankment & Rural Connectivity", "MORD", "PMGSY-III", "EGRAMSWARAJ", 27.4810, 94.9040, "in_progress", 63.0, 86.0, 9),
     ]
 
     for code, st, dist, title, dept, scheme, src_key, lat, lon, status, phys, cr_base, ctr_idx in regional_templates:

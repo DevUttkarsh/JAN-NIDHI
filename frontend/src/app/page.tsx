@@ -63,7 +63,7 @@ export default function HomePage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["dashboard-overview"],
     queryFn: () => apiFetch<DashboardOverview>("/dashboard/overview"),
   });
@@ -173,6 +173,12 @@ export default function HomePage() {
 
       {/* National Overview KPIs */}
       <section className="mx-auto max-w-7xl px-4 py-10">
+        {isError && (
+          <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
+            <strong>Unable to load live data:</strong>{" "}
+            {error instanceof Error ? error.message : "Backend API request failed."}
+          </div>
+        )}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold text-navy-900">National Financial Overview</h2>

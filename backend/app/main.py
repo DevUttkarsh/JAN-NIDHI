@@ -27,7 +27,13 @@ from app.api.routes import (
 )
 from app.core.config import get_settings
 from app.core.logging import logger
-from app.database.connection import Base, SessionLocal, check_database_health, engine
+from app.database.connection import (
+    Base,
+    SessionLocal,
+    check_database_health,
+    engine,
+    ensure_runtime_auth_schema,
+)
 from app.database.seed import seed_all
 
 settings = get_settings()
@@ -37,6 +43,7 @@ settings = get_settings()
 async def lifespan(_app: FastAPI):
     """Ensure schema & idempotent seed exist in local/test runs."""
     Base.metadata.create_all(bind=engine, checkfirst=True)
+    ensure_runtime_auth_schema()
     with SessionLocal() as db:
         seed_all(db)
     logger.info("JAN NIDHI API started in %s environment", settings.ENVIRONMENT)

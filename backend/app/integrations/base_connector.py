@@ -84,8 +84,15 @@ class BaseConnector(ABC):
         return raw
 
     def persist_normalized_record(self, normalized: dict[str, Any], raw_record: RawApiRecord) -> str:
-        """Hook for subclasses to upsert normalized domain rows; returns 'inserted' | 'updated' | 'skipped'."""
-        return "skipped"
+        """Persist normalized records into canonical JAN NIDHI domain tables."""
+        from app.services.open_data_ingestion import persist_normalized_project_record
+
+        return persist_normalized_project_record(
+            self.db,
+            source=self.source,
+            normalized=normalized,
+            raw_record=raw_record,
+        )
 
     async def synchronize(self, **params: Any) -> SyncResult:
         """Execute full synchronization workflow with SyncHistory tracking."""

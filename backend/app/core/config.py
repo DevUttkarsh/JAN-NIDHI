@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     DATABASE_URL: str = "sqlite:///./jannidhi_dev.db"
+    SUPABASE_URL: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
@@ -35,11 +37,17 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: str = "http://localhost:3000"
 
     # AI / LLM provider configuration
-    AI_PROVIDER: Literal["hosted_openai", "ollama", "fallback"] = "fallback"
+    AI_PROVIDER: Literal["hosted_openai", "nvidia", "ollama", "fallback"] = "fallback"
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    NVIDIA_API_KEY: str = ""
+    NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_MODEL: str = "moonshotai/kimi-k3.1-pro"
+    NVIDIA_MAX_TOKENS: int = 16384
+    NVIDIA_SEED: int = 0
+    NVIDIA_REASONING_EFFORT: str = "low"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.1"
 
@@ -62,9 +70,24 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "noreply@jannidhi.org"
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
     RESEND_API_KEY: str = ""
+
+    # SMS / Phone OTP Delivery (Twilio, Fast2SMS, MSG91, or custom webhook)
+    SMS_PROVIDER: Literal["auto", "twilio", "fast2sms", "msg91", "webhook", "none"] = "auto"
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_FROM_NUMBER: str = ""
+    FAST2SMS_API_KEY: str = ""
+    MSG91_AUTH_KEY: str = ""
+    MSG91_TEMPLATE_ID: str = ""
+    SMS_WEBHOOK_URL: str = ""
+    SMS_WEBHOOK_TOKEN: str = ""
+
     OTP_EXPIRY_SECONDS: int = 300
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    OTP_ALLOW_PREVIEW_FALLBACK: bool = False
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

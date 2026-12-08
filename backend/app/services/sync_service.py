@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.integrations.connector_registry import get_connector_instance
 from app.models import ApiConnector, GovernmentSource, SyncHistory
+from app.services.open_data_ingestion import sync_live_open_public_feeds
 
 
 async def trigger_connector_sync(db: Session, connector_id: UUID) -> dict:
@@ -26,6 +27,22 @@ async def trigger_connector_sync(db: Session, connector_id: UUID) -> dict:
         "records_updated": result.records_updated,
         "records_failed": result.records_failed,
         "error_message": result.error_message,
+    }
+
+
+async def sync_all_enabled_connectors(db: Session) -> dict:
+    """Sync live public open feeds plus all enabled configured government connectors."""
+    open_feed_summary = await sync_live_open_public_feeds(db)
+    connectors = list(
+        db.scalars(select(ApiConnector).where(ApiConnector.is_enabled.is_(True))).all()
+    )
+    results = []
+    for conn in connectors:
+        res = await trigger_connector_sync(db, conn.id)
+        results.append(res)
+    return {
+        "open_public_feed": open_feed_summary,
+        "connectors": results,
     }
 
 
