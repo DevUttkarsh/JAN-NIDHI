@@ -10,12 +10,13 @@ JAN NIDHI is an independent, API-first, data-driven, AI-enabled **National Gover
 - **Honest Geographical Coverage**: Supports India → State/UT (all 28 States + 8 UTs) → District → Block/City → Municipality/Panchayat → Department → Scheme → Project, clearly marking unintegrated jurisdictions as `Not integrated`.
 
 ## Architecture
-- **Frontend (`frontend/`)**: Pure **HTML5, CSS3, and Vanilla ES6+ JavaScript** (no React/Next.js build step), Chart.js, Leaflet, and Lucide icons, with Light / Dark / System theme support, skeleton loaders, toast notifications, and responsive layouts for Laptop, Tablet, and Mobile/Android.
+- **Frontend (`frontend/`)**: Pure **HTML5, CSS3, and Vanilla ES6+ JavaScript** (no React/Next.js build step), Chart.js, Leaflet, and inline SVG iconography (zero raster images/logos), with **Dark+Blue (default) / Light+Blue / System** themes, collapsible sidebar workspace, skeleton loaders, toast notifications, and responsive layouts.
   - **Public Citizen Portal**: Home, National Dashboard, States & UTs, Departments, Schemes, Projects, Fund Tracker, Expenditure Tracker (+ CSV export), Contractors, Project Progress, Analytics, India Map, Documents & Reports, Data Sources, Data Coverage, Citizen Feedback, About.
-  - **Administrative Portal**: `#/admin` & `#/admin/login` (19 modules, 4-role RBAC, immutable audit logs).
-  - **JAN NIDHI AI Assistant**: `#/assistant` & global floating chat widget (English & Hindi, SQL + RAG grounded responses).
+  - **Centralized Role-Based Authentication (`#/login`, `#/signup`)**: Single unified login for Citizens, Reviewers, and Administrators with automatic role-based routing, Password (with Remember Me & SVG show/hide toggle), Email-only OTP (`Get OTP` + 60-second resend timer), Email OTP Password Reset (`Forgot password?`), and `#/privacy` / `#/terms`.
+  - **Administrative Portal (`#/admin`)**: Role-scoped access across `data_reviewer`, `data_administrator`, and `super_administrator` with immutable audit logs.
+  - **JAN NIDHI AI Assistant (`#/assistant` & Floating Copilot)**: Bilingual English & Hindi assistant powered by **Groq (`qwen/qwen3.8-27b`)** primary (with NVIDIA NIM secondary and DB-grounded fallback), role-aware software guidance, and persistent rate limiting (3 guest messages/IP; 7 messages/minute sliding window for signed-in users).
 - **Backend (`backend/`)**: Python 3.12+, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL (`pgvector`), Celery + Redis, HTTPX connectors (`data.gov.in`, `PFMS`, `PAIMANA`, State `IFMS`, `eGramSwaraj`).
-- **Transactional Email (Brevo)**: `sib-api-v3-sdk` (with HTTP v3 + SMTP + Resend fallbacks) and JAN NIDHI branded HTML email templates for OTP verification, citizen feedback receipts, and security notifications.
+- **Transactional Email (Brevo)**: `sib-api-v3-sdk` (with HTTP v3 + SMTP + Resend fallbacks) and JAN NIDHI branded HTML email templates for OTP verification, password resets, and citizen feedback receipts.
 - **Unified Root Entrypoint (`main.py`)**: Serves both the FastAPI API (`/api/v1/*`) and the pure HTML/CSS/JS frontend (`/`) from a single process.
 
 ## Local Development (Docker Compose — Recommended)
@@ -33,8 +34,14 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## Verification & Quality Checks
+```bash
+python -m ruff check backend/app backend/tests
+python -m pytest backend/tests
+```
+
 ## Deployment on Render
 1. Push this repository to GitHub.
 2. In Render Dashboard, select **New → Blueprint** and connect the repository (`render.yaml` is included at the root).
-3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, `jannidhi-backend`, and `jannidhi-frontend` (static site).
-4. Set secrets in Render (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `GROQ_API_KEY` or `OPENAI_API_KEY`, `DATA_GOV_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`) and verify `/api/v1/health`.
+3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, and `jannidhi-backend`.
+4. Set secrets in Render (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `DATA_GOV_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`) and verify `/api/v1/health`.
