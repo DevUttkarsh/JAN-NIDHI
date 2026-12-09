@@ -355,9 +355,9 @@ async def test_nvidia_nim_provider_and_fallback(monkeypatch):
             fallback_answer="grounded fallback",
         )
         assert text2 == "Verified NIM reply"
-        assert used2 == "nvidia:moonshotai/kimi-k3.1-pro"
+        assert used2 == "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
         assert captured["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
-        assert captured["json"]["model"] == "moonshotai/kimi-k3.1-pro"
+        assert captured["json"]["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b"
         assert captured["json"]["reasoning_effort"] == "low"
         assert captured["headers"]["Authorization"] == "Bearer nvapi-test-key"
     finally:
@@ -481,3 +481,46 @@ async def test_auto_sync_cycle_and_health_status(client, monkeypatch):
 
     with SessionLocal() as db:
         assert auto_sync.should_run_auto_sync(db, interval_minutes=360) is False
+
+
+def test_password_reset_via_email_otp(client):
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Reset Citizen",
+            "email": "reset_user@example.com",
+            "password": "OldPassword123!",
+        },
+    )
+    assert reg.status_code == 201
+
+    otp_req = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "reset_user@example.com", "purpose": "reset"},
+    )
+    assert otp_req.status_code == 200
+    code = otp_req.json()["dev_otp_preview"]
+    assert code and len(code) == 6
+
+    reset_res = client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "email": "reset_user@example.com",
+            "otp_code": code,
+            "new_password": "NewPassword456!",
+        },
+    )
+    assert reset_res.status_code == 200
+
+    old_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset_user@example.com", "password": "OldPassword123!"},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset_user@example.com", "password": "NewPassword456!"},
+    )
+    assert new_login.status_code == 200
+    assert new_login.json()["role"] == "public_citizen"

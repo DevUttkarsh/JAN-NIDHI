@@ -1,5 +1,6 @@
+from datetime import timedelta
+
 from celery import Celery
-from celery.schedules import crontab
 
 from app.core.config import get_settings
 
@@ -18,10 +19,11 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="Asia/Kolkata",
     enable_utc=True,
+    broker_connection_retry_on_startup=True,
     beat_schedule={
-        "sync-enabled-government-connectors-6h": {
+        "sync-enabled-government-connectors-10h": {
             "task": "app.workers.sync_tasks.sync_all_enabled_connectors",
-            "schedule": crontab(minute=0, hour="*/6"),
+            "schedule": timedelta(hours=10),
         }
     },
 )

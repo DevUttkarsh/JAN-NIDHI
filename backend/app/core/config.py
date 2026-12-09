@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     NVIDIA_API_KEY: str = ""
     NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NVIDIA_MODEL: str = "moonshotai/kimi-k3.1-pro"
+    NVIDIA_MODEL: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     NVIDIA_MAX_TOKENS: int = 16384
     NVIDIA_SEED: int = 0
     NVIDIA_REASONING_EFFORT: str = "low"
@@ -86,7 +86,7 @@ class Settings(BaseSettings):
 
     # Self-updating background sync (runs automatically inside FastAPI without requiring Celery/paid cron)
     AUTO_SYNC_ENABLED: bool = True
-    AUTO_SYNC_INTERVAL_MINUTES: int = 360
+    AUTO_SYNC_INTERVAL_MINUTES: int = 600
     AUTO_SYNC_ON_STARTUP: bool = True
 
     @field_validator("DATABASE_URL", mode="before")
