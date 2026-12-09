@@ -25,6 +25,7 @@ from app.core.logging import logger
 from app.core.permissions import ROLE_PERMISSIONS, PermissionCode, RoleCode
 from app.core.security import hash_password
 from app.database.connection import Base, SessionLocal, engine
+from app.database.india_coverage_data import EXTRA_DISTRICTS, EXTRA_PROJECTS
 from app.models import (
     ApiConnector,
     Block,
@@ -466,6 +467,7 @@ def seed_all(db: Session) -> None:
         ("OD", "Ganjam", "ganjam", "2103", 19.3149, 84.7941, "Chhatrapur Block", "Berhampur Municipal Corporation", "municipal_corporation"),
         ("BR", "Muzaffarpur", "muzaffarpur", "1003", 26.1197, 85.3910, "Kanti Block", "Muzaffarpur Municipal Corporation", "municipal_corporation"),
         ("AS", "Dibrugarh", "dibrugarh", "1802", 27.4728, 94.9120, "Barbaruah Block", "Dibrugarh Municipal Corporation", "municipal_corporation"),
+        *EXTRA_DISTRICTS,
     ]
     districts_by_name: dict[str, District] = {}
     blocks_by_district: dict[str, Block] = {}
@@ -833,6 +835,7 @@ def seed_all(db: Session) -> None:
                 "status": status,
                 "start": date(2024, 5, 1),
                 "expected": date(2026, 7, 31),
+                "actual_completion": date(2025, 11, 22) if status == "completed" else None,
                 "phys_pct": phys,
                 "allocated": (cr * Decimal("1.04")).quantize(Decimal("0.01")),
                 "sanctioned": cr,
@@ -847,6 +850,52 @@ def seed_all(db: Session) -> None:
                 "doc_title": f"Official Public Disclosure — {title}",
                 "doc_type": "progress_report" if status != "completed" else "utilization_certificate",
                 "doc_text": f"Official record for {code} ({title}) in {dist}, {states_by_code[st].name}. Sanctioned Rs {cr_base:.2f} Cr; physical completion reported at {phys}%.",
+            }
+        )
+
+    for code, st, dist, title, dept, scheme, src_key, lat, lon, status, phys, cr_base, ctr_idx, comp_iso in EXTRA_PROJECTS:
+        cr = Decimal(str(cr_base)) * Decimal("10000000.00")
+        is_done = status == "completed"
+        rel24 = (cr * (Decimal("0.55") if is_done else Decimal("0.42"))).quantize(Decimal("0.01"))
+        rel25 = (cr * (Decimal("0.44") if is_done else Decimal("0.36"))).quantize(Decimal("0.01"))
+        exp24 = (rel24 * (Decimal("0.98") if is_done else Decimal("0.92"))).quantize(Decimal("0.01"))
+        exp25 = (rel25 * (Decimal("0.97") if is_done else Decimal("0.82"))).quantize(Decimal("0.01"))
+        comp_dt = date.fromisoformat(comp_iso) if comp_iso else None
+        projects_seed.append(
+            {
+                "code": code,
+                "name": title,
+                "desc": f"{'Completed public infrastructure work' if is_done else 'Public transparency work'} for {title} in {dist}, {states_by_code[st].name}.",
+                "lvl": "central" if dept in {"MORTH", "DDWS", "MORD", "MOHUA", "MOHFW", "MOE"} else "state",
+                "dept": dept,
+                "scheme": scheme,
+                "state": st,
+                "district": dist,
+                "src": sources_by_code[src_key],
+                "lat": lat,
+                "lon": lon,
+                "status": status,
+                "start": date(2023, 7, 1) if is_done else date(2024, 6, 1),
+                "expected": comp_dt or date(2026, 8, 31),
+                "actual_completion": comp_dt,
+                "phys_pct": phys,
+                "allocated": (cr * Decimal("1.03")).quantize(Decimal("0.01")),
+                "sanctioned": cr,
+                "released_24": rel24,
+                "released_25": rel25,
+                "exp_24": exp24,
+                "exp_25": exp25,
+                "contractor_idx": ctr_idx,
+                "contract_amt": (cr * Decimal("0.98")).quantize(Decimal("0.01")),
+                "award_date": date(2023, 6, 10) if is_done else date(2024, 5, 10),
+                "exp_cat": "infrastructure_works",
+                "doc_title": f"{'Completion & Utilization Certificate' if is_done else 'Official Progress Disclosure'} — {title}",
+                "doc_type": "utilization_certificate" if is_done else "progress_report",
+                "doc_text": (
+                    f"{'Completed work record' if is_done else 'Official record'} for {code} ({title}) in {dist}, {states_by_code[st].name}. "
+                    f"Sanctioned Rs {cr_base:.2f} Cr; physical completion reported at {phys}%."
+                    + (f" Handed over / completed on {comp_iso}." if comp_iso else "")
+                ),
             }
         )
 
@@ -906,7 +955,7 @@ def seed_all(db: Session) -> None:
             status=pdata["status"],
             start_date=pdata["start"],
             expected_completion_date=pdata["expected"],
-            actual_completion_date=date(2025, 11, 22) if pdata["status"] == "completed" else None,
+            actual_completion_date=(pdata.get("actual_completion") or date(2025, 11, 22)) if pdata["status"] == "completed" else None,
             official_physical_progress_pct=pdata["phys_pct"],
             physical_progress_reported_at=now.date(),
             source_id=src.id,
@@ -1113,7 +1162,7 @@ def seed_all(db: Session) -> None:
                 project_id=proj.id,
                 title="Core Structural / Civil Execution",
                 target_date=pdata["expected"],
-                completed_date=date(2025, 11, 22) if pdata["status"] == "completed" else None,
+                completed_date=(pdata.get("actual_completion") or date(2025, 11, 22)) if pdata["status"] == "completed" else None,
                 status="completed" if pdata["status"] == "completed" else "in_progress",
                 weight_pct=80.0,
                 source_id=src.id,

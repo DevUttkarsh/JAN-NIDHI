@@ -214,7 +214,6 @@ def test_citizen_otp_login_and_60s_cooldown(client):
             "email": "otp_case@example.com",
             "password": "StrongPassword123!",
             "otp_code": ver2_code,
-            "otp_channel": "email",
         },
     )
     assert reg2.status_code == 201
@@ -227,85 +226,79 @@ def test_citizen_otp_login_and_60s_cooldown(client):
     assert login_case.status_code == 200
 
 
-def test_phone_otp_signup_and_login_flow(client, monkeypatch):
-    # Request OTP for a 10-digit Indian phone number (auto-normalized to +91)
-    req = client.post(
+async def test_email_only_otp_rejects_phone_and_supports_brevo_smtp(client, monkeypatch):
+    from app.services import email_service
+
+    # Phone/mobile verification channel is removed and rejected
+    phone_req = client.post(
         "/api/v1/auth/otp/request",
         json={"channel": "phone", "phone_number": "9876543210", "purpose": "signup"},
     )
-    assert req.status_code == 200
-    body = req.json()
-    assert body["channel"] == "phone"
-    assert body["phone_number"] == "+919876543210"
-    otp_code = body["dev_otp_preview"]
-    assert otp_code and len(otp_code) == 6
+    assert phone_req.status_code == 422
 
-    # Sign up with verified Phone OTP
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "full_name": "Phone Citizen",
-            "phone_number": "9876543210",
-            "password": "PhonePassword123!",
-            "otp_code": otp_code,
-            "otp_channel": "phone",
-        },
-    )
-    assert reg.status_code == 201
-    reg_body = reg.json()
-    assert reg_body["phone_number"] == "+919876543210"
-    assert reg_body["email"] is None
-    assert reg_body["access_token"]
-
-    # Duplicate phone signup OTP request must be blocked with 409
-    dup_req = client.post(
-        "/api/v1/auth/otp/request",
-        json={"channel": "phone", "phone_number": "+91 98765 43210", "purpose": "signup"},
-    )
-    assert dup_req.status_code == 409
-
-    # Login with phone number + password
-    pwd_login = client.post(
-        "/api/v1/auth/login",
-        json={"identifier": "9876543210", "password": "PhonePassword123!"},
-    )
-    assert pwd_login.status_code == 200
-    assert pwd_login.json()["phone_number"] == "+919876543210"
-
-    # Production mode requires real email/SMS delivery unless OTP_ALLOW_PREVIEW_FALLBACK=true
+    # Production mode requires real email delivery unless OTP_ALLOW_PREVIEW_FALLBACK=true
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("OTP_ALLOW_PREVIEW_FALLBACK", "false")
+    monkeypatch.setenv("SMTP_HOST", "")
+    monkeypatch.setenv("SMTP_USER", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
+    monkeypatch.setenv("RESEND_API_KEY", "")
     get_settings.cache_clear()
     try:
         prod_fail = client.post(
             "/api/v1/auth/otp/request",
-            json={"channel": "phone", "phone_number": "9123456780", "purpose": "login"},
+            json={"channel": "email", "email": "prod_citizen@example.com", "purpose": "login"},
         )
         assert prod_fail.status_code == 503
     finally:
         monkeypatch.setenv("ENVIRONMENT", "test")
         get_settings.cache_clear()
 
-    # Simulated SMS provider delivery succeeds in production mode
-    async def fake_send_sms(to_phone: str, otp_code: str, message_text: str):
-        assert to_phone == "+919123456780"
-        assert len(otp_code) == 6
-        return {"sent": True, "provider": "twilio"}
+    # Simulated email provider delivery succeeds in production mode
+    async def fake_send_email(to_email: str, subject: str, body_text: str, *, body_html=None):
+        assert to_email == "prod_citizen@example.com"
+        assert "OTP" in subject
+        assert "code" in body_text.lower()
+        return {"sent": True, "provider": "smtp"}
 
-    monkeypatch.setattr("app.api.routes.auth.send_sms_otp", fake_send_sms)
+    monkeypatch.setattr("app.api.routes.auth.send_email", fake_send_email)
     monkeypatch.setenv("ENVIRONMENT", "production")
     get_settings.cache_clear()
     try:
         prod_ok = client.post(
             "/api/v1/auth/otp/request",
-            json={"channel": "phone", "phone_number": "9123456780", "purpose": "login"},
+            json={"channel": "email", "email": "prod_citizen@example.com", "purpose": "login"},
         )
         assert prod_ok.status_code == 200
-        assert prod_ok.json()["sms_sent"] is True
+        assert prod_ok.json()["email_sent"] is True
         assert prod_ok.json()["delivered"] is True
         assert prod_ok.json()["dev_otp_preview"] is None
     finally:
         monkeypatch.setenv("ENVIRONMENT", "test")
+        get_settings.cache_clear()
+
+    # Brevo SMTP key auto-detects smtp-relay.brevo.com when SMTP_HOST is unset
+    sent_calls: list[dict] = []
+
+    def fake_smtp_sync(**kwargs):
+        sent_calls.append(kwargs)
+
+    monkeypatch.setattr(email_service, "_send_smtp_sync", fake_smtp_sync)
+    monkeypatch.setenv("SMTP_HOST", "")
+    monkeypatch.setenv("SMTP_USER", "brevo_login@smtp-brevo.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "xsmtpsib-test-key")
+    monkeypatch.setenv("SMTP_FROM", "noreply@jannidhi.org")
+    get_settings.cache_clear()
+    try:
+        res = await email_service.send_email("citizen@example.com", "Test Subject", "Test Body")
+        assert res == {"sent": True, "provider": "smtp"}
+        assert sent_calls[0]["host"] == "smtp-relay.brevo.com"
+        assert sent_calls[0]["port"] == 587
+        assert sent_calls[0]["use_tls"] is True
+    finally:
+        monkeypatch.setenv("SMTP_HOST", "")
+        monkeypatch.setenv("SMTP_USER", "")
+        monkeypatch.setenv("SMTP_PASSWORD", "")
         get_settings.cache_clear()
 
 
@@ -401,3 +394,28 @@ def test_connector_persists_normalized_project_and_financials():
         assert db.scalar(select(FundAllocation).where(FundAllocation.project_id == proj.id)) is not None
         assert db.scalar(select(FundRelease).where(FundRelease.project_id == proj.id)) is not None
         db.rollback()
+
+
+async def test_auto_sync_cycle_and_health_status(client, monkeypatch):
+    from app.services import auto_sync
+
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert "auto_sync" in health.json()
+    assert health.json()["auto_sync"]["interval_minutes"] >= 1
+
+    async def fake_sync_all(db):
+        return {
+            "open_public_feed": {"records_fetched": 4, "records_inserted": 2, "records_updated": 1},
+            "connectors": [],
+        }
+
+    monkeypatch.setattr(auto_sync, "sync_all_enabled_connectors", fake_sync_all)
+    res = await auto_sync.run_auto_sync_cycle()
+    assert res["last_status"] == "success"
+    assert res["records_fetched"] == 4
+    assert res["records_inserted"] == 2
+    assert res["next_run_at"] is not None
+
+    with SessionLocal() as db:
+        assert auto_sync.should_run_auto_sync(db, interval_minutes=360) is False

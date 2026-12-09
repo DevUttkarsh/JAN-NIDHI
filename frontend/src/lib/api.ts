@@ -14,7 +14,6 @@ export function setStoredAuth(payload: {
   refresh_token: string;
   role: string;
   email?: string | null;
-  phone_number?: string | null;
   full_name: string;
 }) {
   if (typeof window === "undefined") return;
@@ -25,7 +24,6 @@ export function setStoredAuth(payload: {
     JSON.stringify({
       role: payload.role,
       email: payload.email ?? null,
-      phone_number: payload.phone_number ?? null,
       full_name: payload.full_name,
     }),
   );

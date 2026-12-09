@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,19 +36,33 @@ from app.database.connection import (
     ensure_runtime_auth_schema,
 )
 from app.database.seed import seed_all
+from app.services.auto_sync import auto_sync_background_loop, get_auto_sync_status
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Ensure schema & idempotent seed exist in local/test runs."""
+    """Ensure schema, idempotent seed, and self-updating background sync run automatically."""
     Base.metadata.create_all(bind=engine, checkfirst=True)
     ensure_runtime_auth_schema()
     with SessionLocal() as db:
         seed_all(db)
+
+    stop_event = asyncio.Event()
+    bg_task: asyncio.Task[None] | None = None
+    if settings.ENVIRONMENT != "test" and settings.AUTO_SYNC_ENABLED:
+        bg_task = asyncio.create_task(auto_sync_background_loop(stop_event))
+
     logger.info("JAN NIDHI API started in %s environment", settings.ENVIRONMENT)
-    yield
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if bg_task is not None:
+            bg_task.cancel()
+            with suppress(BaseException):
+                await bg_task
 
 
 app = FastAPI(
@@ -71,11 +86,14 @@ app.add_middleware(
 @app.get(f"{settings.API_V1_PREFIX}/health", tags=["Health"])
 def health_check():
     db_status = check_database_health()
+    with SessionLocal() as db:
+        auto_sync = get_auto_sync_status(db)
     return {
         "status": "ok" if db_status.get("healthy") else "degraded",
         "service": "jan-nidhi-backend",
         "environment": settings.ENVIRONMENT,
         "database": db_status,
+        "auto_sync": auto_sync,
     }
 
 

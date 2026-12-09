@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: str = ""
     S3_REGION: str = "ap-south-1"
 
-    # Email / OTP Delivery (SMTP or Resend)
+    # Email / OTP Delivery (SMTP / Brevo or Resend)
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
@@ -74,20 +74,14 @@ class Settings(BaseSettings):
     SMTP_USE_SSL: bool = False
     RESEND_API_KEY: str = ""
 
-    # SMS / Phone OTP Delivery (Twilio, Fast2SMS, MSG91, or custom webhook)
-    SMS_PROVIDER: Literal["auto", "twilio", "fast2sms", "msg91", "webhook", "none"] = "auto"
-    TWILIO_ACCOUNT_SID: str = ""
-    TWILIO_AUTH_TOKEN: str = ""
-    TWILIO_FROM_NUMBER: str = ""
-    FAST2SMS_API_KEY: str = ""
-    MSG91_AUTH_KEY: str = ""
-    MSG91_TEMPLATE_ID: str = ""
-    SMS_WEBHOOK_URL: str = ""
-    SMS_WEBHOOK_TOKEN: str = ""
-
     OTP_EXPIRY_SECONDS: int = 300
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
     OTP_ALLOW_PREVIEW_FALLBACK: bool = False
+
+    # Self-updating background sync (runs automatically inside FastAPI without requiring Celery/paid cron)
+    AUTO_SYNC_ENABLED: bool = True
+    AUTO_SYNC_INTERVAL_MINUTES: int = 360
+    AUTO_SYNC_ON_STARTUP: bool = True
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

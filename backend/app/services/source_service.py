@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ApiConnector, GovernmentLevel, GovernmentSource, State
+from app.services.auto_sync import get_auto_sync_status
 
 
 def list_sources_and_coverage(db: Session) -> dict:
@@ -58,4 +59,8 @@ def list_sources_and_coverage(db: Session) -> dict:
         for s in states
     ]
 
-    return {"sources": sources, "coverage_matrix": coverage_matrix}
+    return {
+        "sources": sources,
+        "coverage_matrix": coverage_matrix,
+        "auto_sync": get_auto_sync_status(db),
+    }

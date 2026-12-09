@@ -1,18 +1,24 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { formatStatusLabel } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge, statusVariant } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ProjectProgressPage() {
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["project-progress"],
     queryFn: () => apiFetch<any[]>("/progress"),
   });
+  const filteredItems =
+    statusFilter === "all" ? items : items.filter((item) => item.status === statusFilter);
+  const completedCount = items.filter((item) => item.status === "completed").length;
 
   return (
     <div>
@@ -21,12 +27,29 @@ export default function ProjectProgressPage() {
         title="Official Physical Progress vs. Financial Utilization"
         subtitle="Physical work completion and financial expenditure are always reported as separate indicators."
       />
-      <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-8">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { key: "all", label: `All Works (${items.length})` },
+            { key: "completed", label: `Completed (${completedCount})` },
+            { key: "in_progress", label: "In Progress" },
+            { key: "delayed", label: "Delayed" },
+          ].map((opt) => (
+            <Button
+              key={opt.key}
+              size="sm"
+              variant={statusFilter === opt.key ? "primary" : "outline"}
+              onClick={() => setStatusFilter(opt.key)}
+            >
+              {opt.label}
+            </Button>
+          ))}
+        </div>
         {isLoading ? (
           <div className="text-sm text-slate-500">Loading progress reports...</div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {items.map((item) => (
+            {filteredItems.map((item) => (
               <Card key={item.project_id}>
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">

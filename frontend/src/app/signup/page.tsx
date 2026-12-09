@@ -3,23 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mail, Moon, Phone, Sun, UserPlus } from "lucide-react";
+import { Mail, Moon, Sun, UserPlus } from "lucide-react";
 import { apiFetch, setStoredAuth } from "@/lib/api";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-type OtpChannel = "email" | "phone";
-
 export default function CitizenSignupPage() {
   const router = useRouter();
   const { resolvedTheme, toggleTheme } = useTheme();
 
   const [fullName, setFullName] = useState("");
-  const [otpChannel, setOtpChannel] = useState<OtpChannel>("email");
   const [email, setEmail] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
 
   const [otpCode, setOtpCode] = useState("");
@@ -30,8 +26,6 @@ export default function CitizenSignupPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const activeTarget = otpChannel === "email" ? email.trim() : phoneNumber.trim();
-
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setInterval(() => {
@@ -39,15 +33,6 @@ export default function CitizenSignupPage() {
     }, 1000);
     return () => clearInterval(t);
   }, [cooldown]);
-
-  function handleChannelSwitch(next: OtpChannel) {
-    setOtpChannel(next);
-    setOtpSent(false);
-    setOtpCode("");
-    setDevPreview(null);
-    setStatusMsg("");
-    setError("");
-  }
 
   async function handleRequestOtp() {
     setError("");
@@ -58,12 +43,8 @@ export default function CitizenSignupPage() {
       setError("Full name must be at least 2 characters.");
       return;
     }
-    if (!activeTarget) {
-      setError(
-        otpChannel === "email"
-          ? "Enter your email address to receive the OTP."
-          : "Enter your phone number to receive the OTP.",
-      );
+    if (!email.trim()) {
+      setError("Enter your email address to receive the OTP.");
       return;
     }
     if (password.length < 8) {
@@ -80,21 +61,12 @@ export default function CitizenSignupPage() {
         dev_otp_preview: string | null;
       }>("/auth/otp/request", {
         method: "POST",
-        body: JSON.stringify(
-          otpChannel === "email"
-            ? {
-                channel: "email",
-                email: email.trim(),
-                full_name: fullName.trim(),
-                purpose: "signup",
-              }
-            : {
-                channel: "phone",
-                phone_number: phoneNumber.trim(),
-                full_name: fullName.trim(),
-                purpose: "signup",
-              },
-        ),
+        body: JSON.stringify({
+          channel: "email",
+          email: email.trim(),
+          full_name: fullName.trim(),
+          purpose: "signup",
+        }),
       });
       setOtpSent(true);
       setCooldown(res.resend_cooldown_seconds || 60);
@@ -122,7 +94,7 @@ export default function CitizenSignupPage() {
       return;
     }
     if (!otpSent || otpCode.length !== 6) {
-      setError("Please request and enter the 6-digit OTP sent to your email or phone.");
+      setError("Please request and enter the 6-digit OTP sent to your email.");
       return;
     }
 
@@ -133,17 +105,14 @@ export default function CitizenSignupPage() {
         refresh_token: string;
         role: string;
         email?: string | null;
-        phone_number?: string | null;
         full_name: string;
       }>("/auth/register", {
         method: "POST",
         body: JSON.stringify({
           full_name: fullName.trim(),
-          email: email.trim() || null,
-          phone_number: phoneNumber.trim() || null,
+          email: email.trim(),
           password,
           otp_code: otpCode,
-          otp_channel: otpChannel,
         }),
       });
       setStoredAuth(res);
@@ -174,8 +143,7 @@ export default function CitizenSignupPage() {
           </div>
           <CardTitle className="mt-2 text-xl">Citizen Sign Up — JAN NIDHI</CardTitle>
           <CardDescription>
-            Create a Public Citizen account verified via 6-digit OTP sent to your Email or Phone
-            Number
+            Create a Public Citizen account verified via 6-digit OTP sent to your email address
           </CardDescription>
         </CardHeader>
 
@@ -192,85 +160,15 @@ export default function CitizenSignupPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium">Send Verification OTP To</label>
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={() => handleChannelSwitch("email")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    otpChannel === "email"
-                      ? "bg-white text-navy-900 shadow-sm dark:bg-slate-900 dark:text-white"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                  }`}
-                >
-                  <Mail className="h-3.5 w-3.5" /> Email OTP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChannelSwitch("phone")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    otpChannel === "phone"
-                      ? "bg-white text-navy-900 shadow-sm dark:bg-slate-900 dark:text-white"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                  }`}
-                >
-                  <Phone className="h-3.5 w-3.5" /> Phone OTP
-                </button>
-              </div>
+              <label className="mb-1 block text-xs font-medium">Email Address *</label>
+              <Input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="citizen@example.com"
+              />
             </div>
-
-            {otpChannel === "email" ? (
-              <>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Email Address *</label>
-                  <Input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="citizen@example.com"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">
-                    Phone Number <span className="text-slate-400">(optional)</span>
-                  </label>
-                  <Input
-                    type="tel"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="+91 98765 43210"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Mobile / Phone Number *</label>
-                  <Input
-                    type="tel"
-                    required
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="+91 98765 43210"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    10-digit Indian mobile numbers automatically use +91, or include country code.
-                  </p>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">
-                    Email Address <span className="text-slate-400">(optional)</span>
-                  </label>
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="citizen@example.com"
-                  />
-                </div>
-              </>
-            )}
 
             <div>
               <label className="mb-1 block text-xs font-medium">Password</label>
@@ -289,14 +187,15 @@ export default function CitizenSignupPage() {
                 type="button"
                 variant="secondary"
                 className="w-full"
-                disabled={!activeTarget || cooldown > 0 || loading}
+                disabled={!email.trim() || cooldown > 0 || loading}
                 onClick={handleRequestOtp}
               >
+                <Mail className="h-4 w-4" />
                 {cooldown > 0
                   ? `Resend OTP (${cooldown}s)`
                   : otpSent
-                    ? `Resend ${otpChannel === "email" ? "Email" : "SMS"} OTP`
-                    : `Send OTP to ${otpChannel === "email" ? "Email" : "Phone"}`}
+                    ? "Resend Email OTP"
+                    : "Send OTP to Email"}
               </Button>
             </div>
 
@@ -309,8 +208,8 @@ export default function CitizenSignupPage() {
             {devPreview && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
                 <strong>Development OTP Preview:</strong>{" "}
-                <span className="font-mono font-bold">{devPreview}</span> (provider not configured
-                locally)
+                <span className="font-mono font-bold">{devPreview}</span> (configure Brevo SMTP_USER
+                locally to send real emails)
               </div>
             )}
 
@@ -339,7 +238,7 @@ export default function CitizenSignupPage() {
               className="w-full"
               disabled={!otpSent || otpCode.length !== 6 || loading}
             >
-              {loading ? "Creating account..." : "Verify OTP & Sign Up"}
+              {loading ? "Creating account..." : "Verify Email & Sign Up"}
             </Button>
           </form>
 
@@ -349,7 +248,7 @@ export default function CitizenSignupPage() {
               href="/login"
               className="font-semibold text-navy-700 hover:underline dark:text-amber-300"
             >
-              Sign in with Password or OTP
+              Sign in with Password or Email OTP
             </Link>
           </div>
         </CardContent>

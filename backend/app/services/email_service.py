@@ -79,20 +79,37 @@ async def send_email(
             logger.warning("Resend exception: %s", exc)
             errors.append(err)
 
-    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+    smtp_password = (settings.SMTP_PASSWORD or "").strip()
+    smtp_host = (settings.SMTP_HOST or "").strip()
+    smtp_port = settings.SMTP_PORT or 587
+    smtp_use_tls = settings.SMTP_USE_TLS
+    if smtp_password.startswith("xsmtpsib-") and not smtp_host:
+        smtp_host = "smtp-relay.brevo.com"
+        smtp_use_tls = True
+
+    smtp_user = (settings.SMTP_USER or "").strip()
+
+    if smtp_host and smtp_password and not smtp_user:
+        err = (
+            "SMTP_USER is required alongside SMTP_PASSWORD "
+            "(for Brevo SMTP keys, set SMTP_USER to your Brevo SMTP login such as <id>@smtp-brevo.com)"
+        )
+        logger.warning("SMTP configuration incomplete: %s", err)
+        errors.append(err)
+    elif smtp_host and smtp_user and smtp_password:
         try:
             await asyncio.to_thread(
                 _send_smtp_sync,
-                host=settings.SMTP_HOST,
-                port=settings.SMTP_PORT,
-                user=settings.SMTP_USER,
-                password=settings.SMTP_PASSWORD,
-                from_addr=settings.SMTP_FROM or settings.SMTP_USER,
+                host=smtp_host,
+                port=smtp_port,
+                user=smtp_user,
+                password=smtp_password,
+                from_addr=settings.SMTP_FROM or smtp_user,
                 to_email=to_email,
                 subject=subject,
                 body_text=body_text,
                 body_html=body_html,
-                use_tls=settings.SMTP_USE_TLS,
+                use_tls=smtp_use_tls,
                 use_ssl=settings.SMTP_USE_SSL,
             )
             return {"sent": True, "provider": "smtp"}

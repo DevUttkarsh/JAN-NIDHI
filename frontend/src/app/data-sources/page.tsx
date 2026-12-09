@@ -11,7 +11,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export default function DataSourcesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["sources"],
-    queryFn: () => apiFetch<{ sources: any[] }>("/sources"),
+    queryFn: () =>
+      apiFetch<{
+        sources: any[];
+        auto_sync?: {
+          enabled: boolean;
+          interval_minutes: number;
+          last_run_at: string | null;
+          next_run_at: string | null;
+          last_status: string;
+        };
+      }>("/sources"),
   });
 
   return (
@@ -21,7 +31,31 @@ export default function DataSourcesPage() {
         title="Authorized Government Data Sources & API Connectors"
         subtitle="Transparent status, update frequency, and documented coverage limitations for every candidate source."
       />
-      <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-8">
+        {data?.auto_sync && (
+          <Card className="border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/40">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+              <div>
+                <div className="font-semibold text-emerald-900 dark:text-emerald-200">
+                  Automatic Self-Updating Sync:{" "}
+                  {data.auto_sync.enabled ? "Enabled" : "Paused"} (Every{" "}
+                  {data.auto_sync.interval_minutes} min)
+                </div>
+                <div className="text-emerald-800/80 dark:text-emerald-300/80">
+                  Last run:{" "}
+                  {data.auto_sync.last_run_at
+                    ? formatDate(data.auto_sync.last_run_at)
+                    : "Scheduled on startup"}{" "}
+                  · Next automatic upgrade:{" "}
+                  {data.auto_sync.next_run_at ? formatDate(data.auto_sync.next_run_at) : "Pending"}
+                </div>
+              </div>
+              <Badge variant={statusVariant(data.auto_sync.last_status)}>
+                {formatStatusLabel(data.auto_sync.last_status)}
+              </Badge>
+            </CardContent>
+          </Card>
+        )}
         {isLoading ? (
           <div className="text-sm text-slate-500">Loading data sources...</div>
         ) : (

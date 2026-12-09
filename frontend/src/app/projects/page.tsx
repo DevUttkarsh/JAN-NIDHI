@@ -17,6 +17,7 @@ function ProjectsContent() {
   const [search, setSearch] = useState(sp.get("search") || "");
   const [status, setStatus] = useState("");
   const [stateId, setStateId] = useState("");
+  const [districtId, setDistrictId] = useState("");
   const [page, setPage] = useState(1);
 
   const { data: states = [] } = useQuery({
@@ -24,13 +25,20 @@ function ProjectsContent() {
     queryFn: () => apiFetch<any[]>("/states"),
   });
 
+  const { data: districts = [] } = useQuery({
+    queryKey: ["projects-districts", stateId],
+    queryFn: () =>
+      apiFetch<any[]>(`/districts${stateId ? `?state_id=${encodeURIComponent(stateId)}` : ""}`),
+  });
+
   const { data, isLoading } = useQuery({
-    queryKey: ["projects", search, status, stateId, page],
+    queryKey: ["projects", search, status, stateId, districtId, page],
     queryFn: () => {
       const params = new URLSearchParams();
       if (search) params.set("search", search);
       if (status) params.set("status", status);
       if (stateId) params.set("state_id", stateId);
+      if (districtId) params.set("district_id", districtId);
       params.set("page", String(page));
       params.set("page_size", "12");
       return apiFetch<{ items: any[]; total: number; page: number; total_pages: number }>(
@@ -56,6 +64,7 @@ function ProjectsContent() {
           onChange={(e) => {
             setPage(1);
             setStateId(e.target.value);
+            setDistrictId("");
           }}
           className="max-w-xs"
         >
@@ -63,6 +72,21 @@ function ProjectsContent() {
           {states.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={districtId}
+          onChange={(e) => {
+            setPage(1);
+            setDistrictId(e.target.value);
+          }}
+          className="max-w-xs"
+        >
+          <option value="">All Districts ({districts.length})</option>
+          {districts.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
             </option>
           ))}
         </Select>
