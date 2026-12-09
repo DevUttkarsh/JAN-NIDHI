@@ -2,6 +2,9 @@ import os
 
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DATABASE_URL"] = "sqlite:///./test_jannidhi.db"
+os.environ["AI_PROVIDER"] = "fallback"
+os.environ["GROQ_API_KEY"] = ""
+os.environ["NVIDIA_API_KEY"] = ""
 os.environ["BREVO_API_KEY"] = ""
 os.environ["RESEND_API_KEY"] = ""
 os.environ["SMTP_HOST"] = ""

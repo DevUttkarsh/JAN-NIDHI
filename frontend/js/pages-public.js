@@ -17,10 +17,10 @@
     var dark = global.JanNidhiTheme.getResolved() === "dark";
     return {
       text: dark ? "#cbd5e1" : "#334155",
-      grid: dark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.06)",
-      navy: dark ? "#3b82f6" : "#0f2942",
-      green: dark ? "#22c55e" : "#15803d",
-      saffron: "#ea580c",
+      grid: dark ? "rgba(59,130,246,0.12)" : "rgba(37,99,235,0.08)",
+      navy: dark ? "#3b82f6" : "#2563eb",
+      green: dark ? "#38bdf8" : "#0ea5e9",
+      saffron: "#10b981",
     };
   }
 
@@ -34,43 +34,45 @@
   async function renderHome(root) {
     clearCharts();
     root.innerHTML =
-      '<section class="hero-section">' +
-        '<div class="hero-grid-bg" aria-hidden="true"></div>' +
-        '<div class="container hero-grid" style="position:relative;z-index:1;">' +
-          '<div>' +
-            '<span class="hero-pill"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> Independent Public Transparency Platform · All India</span>' +
-            '<h1 class="hero-title">JAN NIDHI</h1>' +
-            '<p class="hero-tagline">Every Rupee Accounted For. Every Project Visible.</p>' +
-            '<p class="hero-desc">Monitor real-time government allocations, sanctions, fund releases, officially recorded expenditure, contractors, and physical progress across Central, State/UT, Municipal, and Panchayati Raj levels.</p>' +
-            '<form id="hero-search-form" class="hero-search">' +
-              '<div class="search-input-wrap" style="flex:1;">' +
-                '<span class="search-icon" style="color:#64748b;"><i data-lucide="search" style="width:16px;height:16px;"></i></span>' +
-                '<input id="hero-search-input" class="input" style="background:#fff;color:#0f172a;border:none;min-height:46px;" placeholder="Search projects, codes (e.g. JN-OD-2025-001), or states..." />' +
+      '<div class="container section-pad stack">' +
+        '<section class="hero-bento">' +
+          '<div class="hero-grid-bg" aria-hidden="true"></div>' +
+          '<div class="hero-grid">' +
+            '<div>' +
+              '<span class="hero-pill"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> All-India Public Transparency Intelligence</span>' +
+              '<h1 class="hero-title">JAN NIDHI</h1>' +
+              '<p class="hero-tagline">Every Rupee Accounted For. Every Project Visible.</p>' +
+              '<p class="hero-desc">Monitor real-time government allocations, sanctions, fund releases, officially recorded expenditure, contractors, and physical progress across Central, State/UT, and Local levels.</p>' +
+              '<form id="hero-search-form" class="hero-search">' +
+                '<div class="search-input-wrap" style="flex:1;">' +
+                  '<span class="search-icon" style="color:#94a3b8;"><i data-lucide="search" style="width:16px;height:16px;"></i></span>' +
+                  '<input id="hero-search-input" class="input" style="background:rgba(15,23,42,0.75);color:#fff;border-color:rgba(96,165,250,0.35);min-height:46px;" placeholder="Search projects, codes (e.g. JN-OD-2025-001), or states..." />' +
+                '</div>' +
+                '<button type="submit" class="btn btn-primary btn-lg">Search</button>' +
+              '</form>' +
+              '<div class="chip-group mt-4">' +
+                '<span style="font-size:11.5px;color:#93c5fd;font-weight:600;">Quick search:</span>' +
+                ['Maharashtra', 'Odisha', 'Bihar', 'Jal Jeevan', 'Highway'].map(function (term) {
+                  return '<button type="button" class="hero-chip" data-hero-q="' + esc(term) + '">' + esc(term) + '</button>';
+                }).join('') +
               '</div>' +
-              '<button type="submit" class="btn btn-secondary btn-lg">Search</button>' +
-            '</form>' +
-            '<div class="chip-group mt-4">' +
-              '<span style="font-size:11.5px;color:#94a3b8;font-weight:600;">Quick search:</span>' +
-              ['Maharashtra', 'Odisha', 'Bihar', 'Jal Jeevan', 'Highway'].map(function (term) {
-                return '<button type="button" class="hero-chip" data-hero-q="' + esc(term) + '">' + esc(term) + '</button>';
-              }).join('') +
+              '<div class="flex-row mt-6">' +
+                '<a href="#/dashboard" class="btn btn-primary btn-sm">National Dashboard <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></a>' +
+                '<a href="#/map" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.08);border-color:rgba(147,197,253,0.3);color:#fff;"><i data-lucide="map-pin" style="width:14px;height:14px;"></i> India Map</a>' +
+                '<a href="#/feedback" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.08);border-color:rgba(147,197,253,0.3);color:#fff;"><i data-lucide="message-square" style="width:14px;height:14px;"></i> Citizen Feedback</a>' +
+              '</div>' +
             '</div>' +
-            '<div class="flex-row mt-6">' +
-              '<a href="#/dashboard" class="btn btn-outline" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.28);color:#fff;">National Dashboard <i data-lucide="arrow-right" style="width:15px;height:15px;"></i></a>' +
-              '<a href="#/map" class="btn btn-outline" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.28);color:#fff;"><i data-lucide="map-pin" style="width:15px;height:15px;"></i> India Map</a>' +
-              '<a href="#/feedback" class="btn btn-outline" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.28);color:#fff;"><i data-lucide="message-square" style="width:15px;height:15px;"></i> Citizen Feedback</a>' +
+            '<div class="hero-glass-card" id="hero-snapshot">' +
+              '<div class="skeleton skeleton-line skeleton-line--sm"></div>' +
+              '<div class="skeleton skeleton-line skeleton-line--lg" style="margin-top:12px;"></div>' +
+              '<div class="skeleton skeleton-line" style="margin-top:12px;"></div>' +
             '</div>' +
           '</div>' +
-          '<div class="hero-glass-card" id="hero-snapshot">' +
-            '<div class="skeleton skeleton-line skeleton-line--sm"></div>' +
-            '<div class="skeleton skeleton-line skeleton-line--lg" style="margin-top:12px;"></div>' +
-            '<div class="skeleton skeleton-line" style="margin-top:12px;"></div>' +
-          '</div>' +
+        '</section>' +
+        '<div class="stack" id="home-body">' +
+          ui.skeletonKpis(4) +
+          '<div class="card"><div class="card-body"><div class="skeleton skeleton-chart"></div></div></div>' +
         '</div>' +
-      '</section>' +
-      '<div class="container section-pad stack" id="home-body">' +
-        ui.skeletonKpis(4) +
-        '<div class="card"><div class="card-body"><div class="skeleton skeleton-chart"></div></div></div>' +
       '</div>';
     ui.refreshIcons(root);
 
@@ -93,18 +95,18 @@
       if (snap) {
         snap.innerHTML =
           '<div class="flex-between">' +
-            '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#fcd34d;">Live National Telemetry</span>' +
+            '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7dd3fc;">Live National Telemetry</span>' +
             '<span class="live-pill"><span class="live-dot"></span> ' + esc(data.data_freshness_label || "Live") + '</span>' +
           '</div>' +
           '<div class="grid grid-2 mt-4" style="gap:10px;">' +
-            '<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Total Released</div><div class="mono" style="font-size:18px;font-weight:800;color:#fff;margin-top:2px;">' + esc(cfg.formatINR(data.total_released)) + '</div></div>' +
-            '<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Recorded Spend</div><div class="mono" style="font-size:18px;font-weight:800;color:#6ee7b7;margin-top:2px;">' + esc(cfg.formatINR(data.total_recorded_expenditure)) + '</div></div>' +
-            '<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Active Projects</div><div class="mono" style="font-size:18px;font-weight:800;color:#fff;margin-top:2px;">' + esc(data.integrated_projects_count) + '</div></div>' +
-            '<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">States &amp; UTs</div><div class="mono" style="font-size:18px;font-weight:800;color:#fcd34d;margin-top:2px;">' + esc(data.integrated_states_uts_count + " / " + data.total_states_uts_count) + '</div></div>' +
+            '<div style="background:rgba(37,99,235,0.14);border:1px solid rgba(96,165,250,0.22);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Total Released</div><div class="mono" style="font-size:18px;font-weight:800;color:#fff;margin-top:2px;">' + esc(cfg.formatINR(data.total_released)) + '</div></div>' +
+            '<div style="background:rgba(37,99,235,0.14);border:1px solid rgba(96,165,250,0.22);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Recorded Spend</div><div class="mono" style="font-size:18px;font-weight:800;color:#34d399;margin-top:2px;">' + esc(cfg.formatINR(data.total_recorded_expenditure)) + '</div></div>' +
+            '<div style="background:rgba(37,99,235,0.14);border:1px solid rgba(96,165,250,0.22);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">Active Projects</div><div class="mono" style="font-size:18px;font-weight:800;color:#fff;margin-top:2px;">' + esc(data.integrated_projects_count) + '</div></div>' +
+            '<div style="background:rgba(37,99,235,0.14);border:1px solid rgba(96,165,250,0.22);padding:12px 14px;border-radius:10px;"><div style="font-size:11px;color:#cbd5e1;">States &amp; UTs</div><div class="mono" style="font-size:18px;font-weight:800;color:#38bdf8;margin-top:2px;">' + esc(data.integrated_states_uts_count + " / " + data.total_states_uts_count) + '</div></div>' +
           '</div>' +
           '<div style="margin-top:14px;">' +
-            '<div class="flex-between" style="font-size:11.5px;color:#cbd5e1;margin-bottom:6px;"><span>Fund Utilization Ratio</span><strong style="color:#6ee7b7;">' + utilPct + '%</strong></div>' +
-            '<div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;"><div style="height:100%;width:' + utilPct + '%;background:linear-gradient(90deg,#f59e0b,#10b981);border-radius:999px;"></div></div>' +
+            '<div class="flex-between" style="font-size:11.5px;color:#cbd5e1;margin-bottom:6px;"><span>Fund Utilization Ratio</span><strong style="color:#38bdf8;">' + utilPct + '%</strong></div>' +
+            '<div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;"><div style="height:100%;width:' + utilPct + '%;background:linear-gradient(90deg,#3b82f6,#38bdf8);border-radius:999px;"></div></div>' +
           '</div>' +
           '<div style="margin-top:12px;font-size:11px;color:#94a3b8;">Last Synced: ' + esc(cfg.formatDateTime(data.last_sync_at)) + '</div>';
       }
@@ -253,7 +255,7 @@
               labels: d.status_distribution.map(function (s) { return cfg.formatStatusLabel(s.status); }),
               datasets: [{
                 data: d.status_distribution.map(function (s) { return s.count; }),
-                backgroundColor: ["#0f2942", "#15803d", "#d97706", "#dc2626", "#64748b"],
+                backgroundColor: ["#2563eb", "#38bdf8", "#10b981", "#f59e0b", "#64748b"],
                 borderWidth: 0,
               }],
             },
@@ -363,44 +365,131 @@
     }) + '<div class="container section-pad stack">' +
       '<div class="toolbar-card">' +
         '<div class="flex-row">' +
-          '<span class="badge badge-saffron" style="background:rgba(234,88,12,0.12);color:var(--text-saffron);border-color:rgba(234,88,12,0.3);">Geo-Tagged Work Site</span>' +
-          '<span class="text-muted" style="font-size:12.5px;">Click any marker to inspect released amount and open the project dossier.</span>' +
+          '<select id="map-cat-filter" class="select" style="width:190px;">' +
+            '<option value="">All Categories</option>' +
+            '<option value="road">Roads &amp; Highways</option>' +
+            '<option value="water">Water &amp; Sanitation</option>' +
+            '<option value="health">Health Infrastructure</option>' +
+            '<option value="urban">Urban Development</option>' +
+            '<option value="rural">Rural Development</option>' +
+          '</select>' +
+          '<select id="map-layer-select" class="select" style="width:165px;">' +
+            '<option value="street">Street Map (Free)</option>' +
+            '<option value="satellite">Satellite View (Free)</option>' +
+          '</select>' +
+          '<button type="button" id="map-reset-btn" class="btn btn-outline btn-sm"><i data-lucide="locate-fixed" style="width:14px;height:14px;"></i> Center India</button>' +
         '</div>' +
         '<a href="#/projects" class="btn btn-outline btn-sm">View Directory</a>' +
       '</div>' +
-      '<div class="card"><div class="card-body"><div id="india-leaflet-map" class="map-box"></div></div></div>' +
+      '<div class="card"><div class="card-body"><div id="india-leaflet-map" class="map-box" style="height:500px;"></div></div></div>' +
+      '<div class="card"><div class="card-header"><h3 class="card-title">Geo-Tagged Work Sites</h3><p class="card-desc">Click any site below to focus on the map or inspect its project dossier</p></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Project</th><th>District / State</th><th>Released</th><th>Focus</th></tr></thead><tbody id="map-sites-tbody"></tbody></table></div>' +
+      '</div>' +
     '</div>';
-    try {
-      var markers = await api.apiFetch("/geography/map-markers");
-      var list = markers || [];
-      var countEl = document.getElementById("map-marker-count");
-      if (countEl) countEl.textContent = list.length + " Geo-Tagged Sites";
-      if (!global.L) return;
-      var map = global.L.map("india-leaflet-map").setView([22.5937, 78.9629], 5);
-      global.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(map);
-      list.forEach(function (m) {
-        if (m.latitude != null && m.longitude != null) {
-          global.L.circleMarker([m.latitude, m.longitude], {
-            radius: 7,
-            color: "#0f2942",
-            fillColor: "#ea580c",
-            fillOpacity: 0.88,
-            weight: 2,
-          }).addTo(map).bindPopup(
-            '<div style="min-width:190px;font-family:Inter,sans-serif;">' +
-              '<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:2px;">' + esc(m.project_code) + '</div>' +
-              '<div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:6px;">' + esc(m.name) + '</div>' +
-              '<div style="font-size:12px;color:#334155;margin-bottom:8px;">Released: <strong>' + esc(cfg.formatINR(m.released_amount)) + '</strong></div>' +
-              '<a href="#/projects/' + esc(m.id) + '" style="color:#1e4e79;font-weight:700;font-size:12px;">Open Project Dossier &rarr;</a>' +
-            '</div>'
-          );
-        }
+    ui.refreshIcons(root);
+
+    var indiaBounds = [[6.5, 68.0], [37.0, 97.5]];
+    var maxBounds = [[4.0, 64.0], [38.5, 100.0]];
+    var isDark = global.JanNidhiTheme.getResolved() === "dark";
+    var streetUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+    var satUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+    var map = null;
+    var baseLayer = null;
+    var markerLayer = null;
+    if (global.L) {
+      map = global.L.map("india-leaflet-map", {
+        center: [22.5937, 78.9629],
+        zoom: 5,
+        minZoom: 4,
+        maxZoom: 17,
+        maxBounds: maxBounds,
+        maxBoundsViscosity: 0.9,
       });
-    } catch (err) {
-      toast.show("Map error", err.message, "danger");
+      baseLayer = global.L.tileLayer(streetUrl, {
+        attribution: "Tiles &copy; Esri — Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China, TomTom",
+        maxZoom: 17,
+      }).addTo(map);
+      markerLayer = global.L.layerGroup().addTo(map);
+      map.fitBounds(indiaBounds);
+      setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
     }
+
+    document.getElementById("map-layer-select").addEventListener("change", function (e) {
+      if (!map || !global.L) return;
+      if (baseLayer) map.removeLayer(baseLayer);
+      var mapEl = document.getElementById("india-leaflet-map");
+      var isSat = e.target.value === "satellite";
+      if (mapEl) mapEl.classList.toggle("map-sat-mode", isSat);
+      baseLayer = global.L.tileLayer(isSat ? satUrl : streetUrl, {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 17,
+      }).addTo(map);
+    });
+
+    document.getElementById("map-reset-btn").addEventListener("click", function () {
+      if (map) map.fitBounds(indiaBounds);
+    });
+
+    async function loadMarkers() {
+      var cat = document.getElementById("map-cat-filter").value;
+      try {
+        var markers = await api.apiFetch("/geography/map-markers" + (cat ? "?category=" + encodeURIComponent(cat) : ""));
+        var list = (markers || []).filter(function (m) {
+          return m.latitude != null && m.longitude != null && Number(m.latitude) >= 5 && Number(m.latitude) <= 38 && Number(m.longitude) >= 66 && Number(m.longitude) <= 98;
+        });
+        var countEl = document.getElementById("map-marker-count");
+        if (countEl) countEl.textContent = list.length + " India Work Sites";
+
+        if (markerLayer && map) {
+          markerLayer.clearLayers();
+          list.forEach(function (m) {
+            var marker = global.L.circleMarker([Number(m.latitude), Number(m.longitude)], {
+              radius: 7,
+              color: isDark ? "#00AEB8" : "#1d4ed8",
+              fillColor: isDark ? "#E8E4D3" : "#38bdf8",
+              fillOpacity: 0.9,
+              weight: 2,
+            });
+            marker.bindPopup(
+              '<div style="min-width:190px;font-family:Inter,sans-serif;">' +
+                '<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:2px;">' + esc(m.project_code) + '</div>' +
+                '<div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:6px;">' + esc(m.name) + '</div>' +
+                '<div style="font-size:12px;color:#334155;margin-bottom:8px;">Released: <strong>' + esc(cfg.formatINR(m.released_amount)) + '</strong></div>' +
+                '<a href="#/projects/' + esc(m.id) + '" style="color:#0369a1;font-weight:700;font-size:12px;">Open Project Dossier &rarr;</a>' +
+              '</div>'
+            );
+            marker.addTo(markerLayer);
+          });
+        }
+
+        var tbody = document.getElementById("map-sites-tbody");
+        if (tbody) {
+          tbody.innerHTML = list.slice(0, 25).map(function (m) {
+            return '<tr>' +
+              '<td class="mono"><a href="#/projects/' + esc(m.id) + '" style="color:var(--text-accent);font-weight:600;">' + esc(m.project_code) + '</a></td>' +
+              '<td style="font-weight:600;">' + esc(m.name) + '</td>' +
+              '<td>' + esc((m.district_name ? m.district_name + ", " : "") + (m.state_name || "India")) + '</td>' +
+              '<td class="mono">' + esc(cfg.formatINR(m.released_amount)) + '</td>' +
+              '<td><button type="button" class="btn btn-outline btn-sm" data-fly-lat="' + esc(m.latitude) + '" data-fly-lon="' + esc(m.longitude) + '">Locate</button></td>' +
+            '</tr>';
+          }).join("");
+          tbody.querySelectorAll("[data-fly-lat]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              if (map) {
+                map.setView([Number(btn.getAttribute("data-fly-lat")), Number(btn.getAttribute("data-fly-lon"))], 9, { animate: true });
+                global.scrollTo({ top: 120, behavior: "smooth" });
+              }
+            });
+          });
+        }
+      } catch (err) {
+        toast.show("Map error", err.message, "danger");
+      }
+    }
+
+    document.getElementById("map-cat-filter").addEventListener("change", loadMarkers);
+    loadMarkers();
   }
 
   async function renderAssistant(root) {
@@ -414,13 +503,13 @@
     root.innerHTML = ui.pageHeader({
       badge: "JAN NIDHI AI",
       title: "Bilingual Transparency Assistant (English / हिंदी)",
-      subtitle: "Ask natural-language questions grounded in JAN NIDHI's PostgreSQL fund, scheme, and project records.",
+      subtitle: "Ask natural-language questions grounded in JAN NIDHI's verified fund, scheme, and project records.",
     }) + '<div class="container section-pad">' +
       '<div class="card" style="max-width:900px;margin:0 auto;overflow:hidden;">' +
         '<div class="card-header flex-between" style="background:var(--bg-subtle);border-bottom:1px solid var(--border-color);padding:14px 18px;">' +
           '<div class="flex-row">' +
             '<span class="kpi-icon-badge"><i data-lucide="bot" style="width:17px;height:17px;"></i></span>' +
-            '<div><div class="card-title" style="font-size:14.5px;">JAN NIDHI Copilot</div><div class="card-desc">Database-grounded · Bilingual EN / हिंदी</div></div>' +
+            '<div><div class="card-title" style="font-size:14.5px;">JAN NIDHI Copilot</div><div class="card-desc">Verified Public Data · Bilingual EN / हिंदी</div></div>' +
           '</div>' +
           '<div class="chip-group">' +
             '<button type="button" class="chip-btn active" data-ai-lang="en">English</button>' +
@@ -451,6 +540,8 @@
     ui.refreshIcons(root);
 
     var currentLang = "en";
+    var fullConvId = null;
+    var fullSessionToken = null;
     root.querySelectorAll("[data-ai-lang]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         currentLang = btn.getAttribute("data-ai-lang");
@@ -474,13 +565,19 @@
       try {
         var res = await api.apiFetch("/chatbot/query", {
           method: "POST",
-          body: JSON.stringify({ message: q, language: lang }),
+          body: JSON.stringify({
+            message: q,
+            language: lang,
+            conversation_id: fullConvId,
+            session_token: fullSessionToken,
+          }),
         });
-        var providerTag = res.provider_used ? '<span class="chat-provider-pill">Model: ' + esc(res.provider_used) + '</span>' : "";
+        if (res.conversation_id) fullConvId = res.conversation_id;
+        if (res.session_token) fullSessionToken = res.session_token;
         document.getElementById(lid).outerHTML =
           '<div class="chat-msg chat-msg--ai">' +
             '<div class="chat-avatar">AI</div>' +
-            '<div class="chat-bubble">' + esc(res.answer) + (providerTag ? "<br/>" + providerTag : "") + '</div>' +
+            '<div class="chat-bubble"><div class="chat-formatted">' + ui.formatChatText(res.answer) + '</div></div>' +
           '</div>';
       } catch (err) {
         document.getElementById(lid).outerHTML = toast.alert(err.message, "danger");
@@ -509,24 +606,24 @@
   function renderAbout(root) {
     var pillars = [
       { icon: "landmark", title: "Unified Fund Ledger", desc: "Separates sanctioned, released, and recorded expenditure clearly without mixing unverified estimates." },
-      { icon: "database", title: "Authorized Open Connectors", desc: "Integrates PFMS, PAIMANA, Data.gov.in, eGramSwaraj, and State IFMS feeds with full sync audit logs." },
+      { icon: "database", title: "Authorized Public Feeds", desc: "Brings together official Central, State/UT, Municipal, and Panchayati Raj transparency records." },
       { icon: "shield-check", title: "Automated Integrity Checks", desc: "Flags delayed milestones, utilization gaps, and anomalies for citizen and auditor review." },
-      { icon: "bot", title: "Bilingual Citizen AI", desc: "Database-grounded English and Hindi assistant so every citizen can inspect public spending easily." },
+      { icon: "bot", title: "Bilingual Citizen AI", desc: "Verified English and Hindi transparency assistant so every citizen can inspect public spending easily." },
     ];
     root.innerHTML = ui.pageHeader({
       badge: "About JAN NIDHI",
       title: "Independent Public Transparency & Fund Accountability",
-      subtitle: "Built with FastAPI, PostgreSQL, and open government data connectors for every citizen of India.",
+      subtitle: "Track public funds, schemes, contractors, and physical project progress across India.",
     }) + '<div class="container section-pad stack">' +
       '<div class="grid grid-2">' +
         pillars.map(function (p) {
           return '<div class="card card-hover"><div class="card-header flex-row"><span class="kpi-icon-badge"><i data-lucide="' + p.icon + '" style="width:17px;height:17px;"></i></span><h3 class="card-title">' + esc(p.title) + '</h3></div><div class="card-body"><p class="text-secondary" style="margin:0;">' + esc(p.desc) + '</p></div></div>';
         }).join("") +
       '</div>' +
-      '<div class="card"><div class="card-header"><h3 class="card-title">Platform Architecture &amp; Security</h3></div><div class="card-body"><p class="text-secondary" style="margin:0 0 12px;">Powered by FastAPI + PostgreSQL with role-based access control, automated data quality checks, Brevo transactional email OTP verification, and bilingual AI assistance.</p><div class="flex-row">' +
-        ui.badge("FastAPI + PostgreSQL", "navy") +
-        ui.badge("RBAC & Audit Trails", "success") +
-        ui.badge("Brevo Email OTP", "warning") +
+      '<div class="card"><div class="card-header"><h3 class="card-title">Public Accountability &amp; Verification Standards</h3></div><div class="card-body"><p class="text-secondary" style="margin:0 0 12px;">Every financial figure is verified against official government disclosures, kept strictly separate across allocation, sanction, release, and expenditure stages, and protected by secure account verification.</p><div class="flex-row">' +
+        ui.badge("Verified Public Records", "navy") +
+        ui.badge("Separate Financial & Physical Tracking", "success") +
+        ui.badge("Email OTP Verification", "warning") +
         ui.badge("All-India Coverage", "default") +
       '</div></div></div>' +
     '</div>';

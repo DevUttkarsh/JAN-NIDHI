@@ -68,7 +68,13 @@ def _base_layout(*, badge: str, title: str, subtitle: str, body_html: str, foote
 
 def render_otp_email(*, code: str, purpose: str, expiry_minutes: int, cooldown_seconds: int) -> tuple[str, str]:
     """Return (plain_text, html) for a JAN NIDHI OTP verification email."""
-    purpose_label = "Account Registration" if purpose == "signup" else "Secure Sign-In"
+    purpose_label = (
+        "Account Registration"
+        if purpose == "signup"
+        else "Password Reset"
+        if purpose == "reset"
+        else "Secure Sign-In"
+    )
     plain_text = (
         f"JAN NIDHI — {purpose_label} Verification Code\n\n"
         f"Your 6-digit One-Time Passcode (OTP) is: {code}\n\n"

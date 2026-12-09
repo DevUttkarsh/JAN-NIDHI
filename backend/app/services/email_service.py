@@ -89,7 +89,7 @@ async def _send_via_brevo(
                 "provider": "brevo",
                 "message_id": str(data.get("messageId", "")),
             }
-        raise RuntimeError(f"Brevo HTTP {resp.status_code}: {resp.text[:200]}")
+        raise RuntimeError(f"Brevo HTTP {resp.status_code}: {resp.text[:200]}") from None
 
 
 def _send_smtp_sync(

@@ -12,32 +12,22 @@
       ],
     },
     {
-      label: "Financials",
+      label: "Funds & Projects",
       items: [
         { label: "Fund Tracker", href: "/fund-tracker", icon: "landmark" },
         { label: "Expenditure", href: "/expenditure-tracker", icon: "receipt" },
-        { label: "Progress", href: "/progress", icon: "activity" },
-      ],
-    },
-    {
-      label: "Registry",
-      items: [
-        { label: "States & UTs", href: "/states", icon: "map" },
-        { label: "Departments", href: "/departments", icon: "building-2" },
-        { label: "Schemes", href: "/schemes", icon: "layers" },
         { label: "Projects", href: "/projects", icon: "folder-kanban" },
-        { label: "Contractors", href: "/contractors", icon: "hard-hat" },
-        { label: "Documents", href: "/documents", icon: "file-text" },
+        { label: "Schemes", href: "/schemes", icon: "layers" },
+        { label: "States & UTs", href: "/states", icon: "map" },
       ],
     },
     {
       label: "Transparency",
       items: [
+        { label: "Documents", href: "/documents", icon: "file-text" },
         { label: "Data Sources", href: "/data-sources", icon: "database" },
-        { label: "Data Coverage", href: "/data-coverage", icon: "globe" },
         { label: "Citizen Feedback", href: "/feedback", icon: "message-square" },
         { label: "JAN NIDHI AI", href: "/assistant", icon: "bot" },
-        { label: "About", href: "/about", icon: "info" },
       ],
     },
   ];
@@ -80,6 +70,8 @@
     if (!sidebar) return;
 
     var user = global.JanNidhiApi.getStoredUser();
+    var hasToken = !!global.JanNidhiApi.getStoredToken();
+    var isStaff = !!(hasToken && user && user.role && user.role !== "public_citizen");
 
     sidebar.innerHTML =
       '<div class="sidebar-brand">' +
@@ -113,9 +105,8 @@
       '<div class="sidebar-footer">' +
         '<div class="flex-between" style="padding:0 4px;">' +
           '<span class="live-pill" id="live-sync-pill"><span class="live-dot"></span><span>Live Sync</span></span>' +
-          '<a href="#/admin" class="sidebar-link" style="padding:4px 8px;font-size:12px;"><i data-lucide="shield" style="width:13px;height:13px;"></i> Admin</a>' +
         '</div>' +
-        (user
+        (hasToken && user
           ? '<div class="sidebar-user-card">' +
               '<div style="min-width:0;">' +
                 '<div style="font-size:12.5px;font-weight:700;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(user.full_name) + '</div>' +
@@ -141,8 +132,6 @@
       sbLogout.addEventListener("click", function () {
         global.JanNidhiApi.clearStoredAuth();
         global.JanNidhiToast.show("Signed out", "Your session has been cleared.", "info");
-        renderSidebar(currentPath);
-        renderHeader(currentPath);
       });
     }
 
@@ -153,6 +142,7 @@
     var header = document.getElementById("site-header");
     if (!header) return;
     var user = global.JanNidhiApi.getStoredUser();
+    var hasToken = !!global.JanNidhiApi.getStoredToken();
     var resolved = global.JanNidhiTheme.getResolved();
     var mode = global.JanNidhiTheme.getMode();
     var themeIcon = resolved === "dark" ? "moon" : "sun";
@@ -188,7 +178,7 @@
             }).join("") +
           '</div>' +
         '</div>' +
-        (user
+        (hasToken && user
           ? '<button type="button" id="hdr-logout-btn" class="btn btn-outline btn-sm"><i data-lucide="log-out" style="width:14px;height:14px;"></i> Sign Out</button>'
           : '<a href="#/login" class="btn btn-primary btn-sm">Sign In</a>') +
       '</div>';
@@ -233,8 +223,6 @@
       logoutBtn.addEventListener("click", function () {
         global.JanNidhiApi.clearStoredAuth();
         global.JanNidhiToast.show("Signed out", "Your session has been cleared.", "info");
-        renderSidebar(currentPath);
-        renderHeader(currentPath);
       });
     }
 
@@ -268,10 +256,10 @@
         '<span>JAN NIDHI AI</span>' +
       '</button>' +
       '<div class="ai-drawer" id="ai-drawer" style="display:none;">' +
-        '<div style="background:linear-gradient(135deg,var(--blue-600),var(--blue-700));color:#fff;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;">' +
+        '<div style="background:var(--blue-600);color:#fff;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;">' +
           '<div>' +
             '<div style="font-size:13.5px;font-weight:700;">JAN NIDHI AI Copilot</div>' +
-            '<div style="font-size:11px;color:#dbeafe;">English &amp; हिंदी · Database Grounded</div>' +
+            '<div style="font-size:11px;color:#dbeafe;">English &amp; हिंदी · Verified Public Data</div>' +
           '</div>' +
           '<button type="button" id="ai-drawer-close" style="background:none;border:none;color:#fff;cursor:pointer;"><i data-lucide="x" style="width:17px;height:17px;"></i></button>' +
         '</div>' +
@@ -290,6 +278,16 @@
     var form = document.getElementById("ai-drawer-form");
     var input = document.getElementById("ai-drawer-input");
     var msgs = document.getElementById("ai-drawer-msgs");
+    var convId = null;
+    var sessionToken = null;
+    var defaultGreetingHtml =
+      '<div class="alert alert-info" style="padding:10px 12px;font-size:12.5px;">Ask about state funds, project delays, schemes, or expenditure in English or Hindi.</div>';
+
+    global.addEventListener("jannidhi:authchange", function () {
+      convId = null;
+      sessionToken = null;
+      if (msgs) msgs.innerHTML = defaultGreetingHtml;
+    });
 
     fab.addEventListener("click", function () {
       drawer.style.display = drawer.style.display === "none" ? "flex" : "none";
@@ -308,13 +306,23 @@
       try {
         var res = await global.JanNidhiApi.apiFetch("/chatbot/query", {
           method: "POST",
-          body: JSON.stringify({ message: q, language: "en" }),
+          body: JSON.stringify({
+            message: q,
+            language: "en",
+            conversation_id: convId,
+            session_token: sessionToken,
+          }),
         });
+        if (res.conversation_id) convId = res.conversation_id;
+        if (res.session_token) sessionToken = res.session_token;
         var node = document.getElementById(loadingId);
-        if (node) node.outerHTML = '<div style="align-self:flex-start;background:var(--bg-surface);border:1px solid var(--border-color);padding:9px 12px;border-radius:12px 12px 12px 2px;max-width:90%;white-space:pre-wrap;">' + esc(res.answer) + '</div>';
+        if (node) {
+          node.outerHTML = '<div style="align-self:flex-start;background:var(--bg-surface);border:1px solid var(--border-color);padding:10px 13px;border-radius:12px 12px 12px 2px;max-width:92%;"><div class="chat-formatted">' + formatChatText(res.answer) + '</div></div>';
+        }
       } catch (err) {
         var errNode = document.getElementById(loadingId);
         if (errNode) errNode.outerHTML = global.JanNidhiToast.alert(err.message, "danger");
+        refreshIcons(msgs);
       }
       msgs.scrollTop = msgs.scrollHeight;
     });
@@ -424,6 +432,51 @@
     return html + "</div></div>";
   }
 
+  function formatInlineMarkdown(escapedLine) {
+    return escapedLine
+      .replace(/`([^`]+)`/g, '<code class="mono" style="background:var(--bg-subtle);padding:1px 5px;border-radius:4px;font-size:0.9em;">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  }
+
+  function formatChatText(rawText) {
+    var lines = String(rawText || "").split(/\r?\n/);
+    var html = [];
+    var inList = false;
+
+    for (var i = 0; i < lines.length; i++) {
+      var trimmed = lines[i].trim();
+      if (!trimmed) {
+        if (inList) {
+          html.push("</ul>");
+          inList = false;
+        }
+        continue;
+      }
+      if (/^[-*•]\s+/.test(trimmed)) {
+        if (!inList) {
+          html.push('<ul class="chat-list">');
+          inList = true;
+        }
+        var itemText = esc(trimmed.replace(/^[-*•]\s+/, ""));
+        html.push("<li>" + formatInlineMarkdown(itemText) + "</li>");
+      } else {
+        if (inList) {
+          html.push("</ul>");
+          inList = false;
+        }
+        if (/^#{1,4}\s+/.test(trimmed)) {
+          var headText = esc(trimmed.replace(/^#{1,4}\s+/, ""));
+          html.push('<div class="chat-heading">' + formatInlineMarkdown(headText) + "</div>");
+        } else {
+          html.push('<p class="chat-p">' + formatInlineMarkdown(esc(trimmed)) + "</p>");
+        }
+      }
+    }
+    if (inList) html.push("</ul>");
+    return html.join("");
+  }
+
   function refreshIcons(container) {
     if (global.lucide && global.lucide.createIcons) {
       global.lucide.createIcons(container ? { nodes: [container] } : undefined);
@@ -442,6 +495,7 @@
     progressBar: progressBar,
     emptyState: emptyState,
     toolbar: toolbar,
+    formatChatText: formatChatText,
     skeletonKpis: skeletonKpis,
     skeletonTable: skeletonTable,
     refreshIcons: refreshIcons,

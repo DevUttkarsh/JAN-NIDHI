@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user
 from app.database.connection import get_db
-from app.models import Feedback
+from app.models import Feedback, User
 from app.schemas.public import FeedbackCreateRequest
 from app.services.email_service import send_email
 from app.services.email_templates import render_feedback_confirmation_email
@@ -12,7 +13,11 @@ router = APIRouter(prefix="/feedback", tags=["Citizen Feedback"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def submit_feedback(payload: FeedbackCreateRequest, db: Session = Depends(get_db)):
+async def submit_feedback(
+    payload: FeedbackCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     fb = Feedback(
         citizen_name=payload.citizen_name,
         citizen_email=str(payload.citizen_email) if payload.citizen_email else None,

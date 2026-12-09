@@ -30,7 +30,7 @@ class OtpRequestPayload(BaseModel):
     email: EmailStr | None = None
     identifier: EmailStr | None = None
     full_name: str | None = Field(default=None, max_length=180)
-    purpose: str = Field(default="login", pattern="^(login|signup)$")
+    purpose: str = Field(default="login", pattern="^(login|signup|reset)$")
 
     @model_validator(mode="after")
     def require_email(self):
@@ -78,6 +78,12 @@ class TokenResponse(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class PasswordResetPayload(BaseModel):
+    email: EmailStr
+    otp_code: str = Field(min_length=6, max_length=6, pattern="^\\d{6}$")
+    new_password: str = Field(min_length=8)
 
 
 class UserSummarySchema(ORMBaseSchema):

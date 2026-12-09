@@ -569,7 +569,7 @@
   }
 
   async function renderSources(root) {
-    root.innerHTML = ui.pageHeader({ badge: "Open Data Connectors", title: "Authorized Government Data Sources", subtitle: "Live connector status for PFMS, PAIMANA, Data.gov.in, eGramSwaraj, and State Portals." }) +
+    root.innerHTML = ui.pageHeader({ badge: "Open Data Feeds", title: "Authorized Government Data Sources", subtitle: "Live synchronization status for PFMS, PAIMANA, Data.gov.in, eGramSwaraj, and State Portals." }) +
       '<div class="container section-pad stack" id="sources-body">' + ui.skeletonTable(6) + '</div>';
     try {
       var data = await api.apiFetch("/sources");
@@ -630,6 +630,22 @@
   }
 
   async function renderFeedback(root) {
+    var loggedIn = !!api.getStoredToken();
+    var user = api.getStoredUser();
+    var formCardHtml = loggedIn
+      ? '<form id="feedback-form" class="stack">' +
+          '<div><label class="field-label" for="fb-name">Your Name *</label><input id="fb-name" class="input" required value="' + esc((user && user.full_name) || "") + '" placeholder="e.g. Aarav Sharma" /></div>' +
+          '<div><label class="field-label" for="fb-email">Email (for confirmation receipt)</label><input id="fb-email" type="email" class="input" value="' + esc((user && user.email) || "") + '" placeholder="you@example.com" /></div>' +
+          '<div><label class="field-label" for="fb-cat">Category</label><select id="fb-cat" class="select"><option value="general">General Feedback</option><option value="grievance">Project Delay / Grievance</option><option value="discrepancy">Fund Discrepancy</option><option value="suggestion">Platform Suggestion</option></select></div>' +
+          '<div><label class="field-label" for="fb-subject">Subject *</label><input id="fb-subject" class="input" required placeholder="Brief summary" /></div>' +
+          '<div><label class="field-label" for="fb-message">Detailed Message *</label><textarea id="fb-message" class="textarea" required placeholder="Describe the project, state, or concern..."></textarea></div>' +
+          '<button type="submit" id="fb-submit-btn" class="btn btn-primary" style="width:100%;">Submit Feedback</button>' +
+        '</form>'
+      : '<div class="stack">' +
+          toast.alert("Please sign in as a citizen to submit feedback or grievances.", "warning", "Login Required") +
+          '<a href="#/login" class="btn btn-primary" style="width:100%;">Sign In to Submit Feedback</a>' +
+        '</div>';
+
     root.innerHTML = ui.pageHeader({
       badge: "Citizen Accountability Desk",
       title: "Submit Citizen Feedback & Grievances",
@@ -637,20 +653,14 @@
     }) + '<div class="container section-pad grid grid-2" style="align-items:start;">' +
       '<div class="card">' +
         '<div class="card-header"><h3 class="card-title">Submit Feedback</h3><p class="card-desc">Logged directly into the JAN NIDHI public accountability ledger.</p></div>' +
-        '<div class="card-body"><form id="feedback-form" class="stack">' +
-          '<div><label class="field-label" for="fb-name">Your Name *</label><input id="fb-name" class="input" required placeholder="e.g. Aarav Sharma" /></div>' +
-          '<div><label class="field-label" for="fb-email">Email (for confirmation receipt)</label><input id="fb-email" type="email" class="input" placeholder="you@example.com" /></div>' +
-          '<div><label class="field-label" for="fb-cat">Category</label><select id="fb-cat" class="select"><option value="general">General Feedback</option><option value="grievance">Project Delay / Grievance</option><option value="discrepancy">Fund Discrepancy</option><option value="suggestion">Platform Suggestion</option></select></div>' +
-          '<div><label class="field-label" for="fb-subject">Subject *</label><input id="fb-subject" class="input" required placeholder="Brief summary" /></div>' +
-          '<div><label class="field-label" for="fb-message">Detailed Message *</label><textarea id="fb-message" class="textarea" required placeholder="Describe the project, state, or concern..."></textarea></div>' +
-          '<button type="submit" id="fb-submit-btn" class="btn btn-primary" style="width:100%;">Submit Feedback</button>' +
-        '</form></div>' +
+        '<div class="card-body">' + formCardHtml + '</div>' +
       '</div>' +
       '<div class="card">' +
         '<div class="card-header"><h3 class="card-title">Recent Public Submissions</h3><p class="card-desc">Latest citizen reports and verified admin responses</p></div>' +
         '<div class="card-body stack" id="fb-public-list">' + ui.skeletonTable(4) + '</div>' +
       '</div>' +
     '</div>';
+    ui.refreshIcons(root);
 
     async function loadSummary() {
       var listEl = document.getElementById("fb-public-list");
@@ -672,7 +682,9 @@
       }
     }
 
-    document.getElementById("feedback-form").addEventListener("submit", async function (e) {
+    var fbForm = document.getElementById("feedback-form");
+    if (fbForm) {
+      fbForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       var btn = document.getElementById("fb-submit-btn");
       btn.disabled = true;
@@ -701,7 +713,8 @@
         btn.disabled = false;
         btn.textContent = "Submit Feedback";
       }
-    });
+      });
+    }
 
     loadSummary();
   }

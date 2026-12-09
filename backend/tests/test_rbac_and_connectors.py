@@ -94,8 +94,20 @@ def test_rbac_separation_and_admin_audit_log(client):
     )
     assert dept_res.status_code == 201
 
+    unauth_fb = client.post(
+        "/api/v1/feedback",
+        json={
+            "citizen_name": "Asha Devi",
+            "category": "missing_data",
+            "subject": "Request district GPDP feed",
+            "message": "Please connect additional Gram Panchayat works for Khordha.",
+        },
+    )
+    assert unauth_fb.status_code == 401
+
     fb_res = client.post(
         "/api/v1/feedback",
+        headers=headers,
         json={
             "citizen_name": "Asha Devi",
             "category": "missing_data",

@@ -32,6 +32,26 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Return authenticated User when a valid Bearer token is provided, else None."""
+    if not credentials:
+        return None
+    payload = decode_token(credentials.credentials)
+    if not payload or payload.get("type") != "access":
+        return None
+    try:
+        user_id = UUID(str(payload.get("sub")))
+    except ValueError:
+        return None
+    user = db.get(User, user_id)
+    if not user or not user.is_active:
+        return None
+    return user
+
+
 def require_permission(permission: PermissionCode):
     def _checker(user: User = Depends(get_current_user)) -> User:
         role_code = user.role.code if user.role else ""

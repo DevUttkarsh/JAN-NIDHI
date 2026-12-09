@@ -66,7 +66,7 @@ class LLMProvider:
         }
         payload: dict[str, Any] = {
             "model": self.settings.GROQ_MODEL,
-            "temperature": 0.2,
+            "temperature": 0.1,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},

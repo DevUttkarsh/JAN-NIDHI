@@ -25,6 +25,7 @@ from app.schemas.auth import (
     OtpRequestPayload,
     OtpRequestResponse,
     OtpVerifyPayload,
+    PasswordResetPayload,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
@@ -173,6 +174,12 @@ async def request_otp(payload: OtpRequestPayload, db: Session = Depends(get_db))
             detail="An account with this email address is already registered. Please sign in instead.",
         )
 
+    if payload.purpose == "reset" and not _find_user_by_email(db, target):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account found with this email address.",
+        )
+
     latest = db.scalar(
         select(OtpCode)
         .where(
@@ -278,6 +285,21 @@ def verify_otp(payload: OtpVerifyPayload, db: Session = Depends(get_db)):
     return _token_response(user)
 
 
+@router.post("/password/reset")
+def reset_password(payload: PasswordResetPayload, db: Session = Depends(get_db)):
+    target = _normalize_email(payload.email)
+    user = _find_user_by_email(db, target)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No account found with this email address.")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is disabled")
+
+    _consume_valid_otp(db, target=target, otp_code=payload.otp_code)
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Password reset successfully. You can now sign in with your new password."}
+
+
 @router.post("/send-credentials")
 async def send_login_credentials_email(
     recipient_email: str,
@@ -291,7 +313,7 @@ async def send_login_credentials_email(
         subtitle="Use these credentials to access the JAN NIDHI Administrative Control Desk.",
         message="Please change the bootstrap password immediately after your first sign-in in production.",
         details={
-            "Admin Portal": "/admin/login",
+            "Login Portal": "/#/login",
             "Super Admin Email": settings.ADMIN_BOOTSTRAP_EMAIL,
             "Bootstrap Password": settings.ADMIN_BOOTSTRAP_PASSWORD,
         },

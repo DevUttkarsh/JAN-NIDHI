@@ -23,6 +23,7 @@
 
     var isAuthRoute = path === "/login" || path === "/signup";
     document.body.classList.toggle("is-auth-page", isAuthRoute);
+    document.body.classList.toggle("admin-mode", path === "/admin");
 
     if (!isAuthRoute) {
       ui.renderSidebar(path);
@@ -56,7 +57,18 @@
 
     if (path === "/login") return authAdmin.login(root);
     if (path === "/signup") return authAdmin.signup(root);
-    if (path === "/admin") return authAdmin.admin(root);
+    if (path === "/admin") {
+      var token = global.JanNidhiApi.getStoredToken();
+      var currentUser = global.JanNidhiApi.getStoredUser();
+      if (!token || !currentUser || currentUser.role === "public_citizen") {
+        root.innerHTML = "";
+        if (!token) {
+          global.location.hash = "#/login";
+          return;
+        }
+      }
+      return authAdmin.admin(root);
+    }
     if (path === "/privacy") return authAdmin.privacy(root);
     if (path === "/terms") return authAdmin.terms(root);
 
@@ -85,9 +97,15 @@
   });
   global.addEventListener("jannidhi:authchange", function () {
     var p = parseHash().path;
+    ui.renderFloatingAssistant();
+    if (!global.JanNidhiApi.getStoredToken() && p === "/admin") {
+      var root = document.getElementById("app-root");
+      if (root) root.innerHTML = "";
+      global.location.hash = "#/login";
+      return;
+    }
     if (p !== "/login" && p !== "/signup") {
-      ui.renderSidebar(p);
-      ui.renderHeader(p);
+      route();
     }
   });
 

@@ -1,26 +1,42 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.chatbot_service import handle_chat_query
 from app.ai.speech_service import synthesize_speech, transcribe_audio
+from app.api.dependencies import get_optional_current_user
 from app.database.connection import get_db
-from app.models import ChatbotConversation, ChatbotMessage
+from app.models import ChatbotConversation, ChatbotMessage, User
 from app.schemas.chatbot import ChatQueryRequest, ChatQueryResponse, TextToSpeechRequest
+from app.services.rate_limiter import enforce_chatbot_rate_limit
 
 router = APIRouter(prefix="/chatbot", tags=["JAN NIDHI AI Assistant"])
 
 
 @router.post("/query", response_model=ChatQueryResponse)
-async def query_assistant(payload: ChatQueryRequest, db: Session = Depends(get_db)):
+async def query_assistant(
+    payload: ChatQueryRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+):
+    enforce_chatbot_rate_limit(
+        db,
+        request=request,
+        user_id=str(current_user.id) if current_user else None,
+    )
+    user_role = current_user.role.code if (current_user and current_user.role) else "guest"
+    user_name = current_user.full_name if current_user else None
     return await handle_chat_query(
         db,
         message=payload.message,
         language=payload.language,
         session_token=payload.session_token,
         conversation_id=payload.conversation_id,
+        user_role=user_role,
+        user_name=user_name,
     )
 
 

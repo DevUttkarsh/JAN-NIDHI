@@ -6,23 +6,33 @@
   var USER_KEY = "jan_nidhi_user";
 
   function getStoredToken() {
-    try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+    try {
+      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+    } catch (e) {
+      return null;
+    }
   }
 
   function getStoredUser() {
     try {
-      var raw = localStorage.getItem(USER_KEY);
+      var raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (e) {
       return null;
     }
   }
 
-  function setStoredAuth(payload) {
+  function setStoredAuth(payload, remember) {
     try {
-      localStorage.setItem(TOKEN_KEY, payload.access_token);
-      localStorage.setItem(REFRESH_KEY, payload.refresh_token);
-      localStorage.setItem(
+      var primary = remember === false ? sessionStorage : localStorage;
+      var secondary = remember === false ? localStorage : sessionStorage;
+      secondary.removeItem(TOKEN_KEY);
+      secondary.removeItem(REFRESH_KEY);
+      secondary.removeItem(USER_KEY);
+
+      primary.setItem(TOKEN_KEY, payload.access_token);
+      primary.setItem(REFRESH_KEY, payload.refresh_token);
+      primary.setItem(
         USER_KEY,
         JSON.stringify({
           role: payload.role,
@@ -39,6 +49,9 @@
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_KEY);
       localStorage.removeItem(USER_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_KEY);
+      sessionStorage.removeItem(USER_KEY);
       global.dispatchEvent(new CustomEvent("jannidhi:authchange"));
     } catch (e) {}
   }
@@ -74,7 +87,7 @@
     try {
       res = await fetch(base + path, Object.assign({}, opts, { headers: headers, cache: "no-store" }));
     } catch (err) {
-      throw new Error("Unable to reach backend (" + base + "). Check server & CORS.");
+      throw new Error("Unable to reach JAN NIDHI service. Please try again shortly.");
     }
 
     if (!res.ok) {

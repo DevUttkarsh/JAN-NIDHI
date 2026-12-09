@@ -155,6 +155,26 @@ def query_structured_transparency_data(db: Session, user_query: str) -> dict:
             }
         )
 
+    # Check delayed/flagged projects or top-funded queries when asked
+    if any(k in q_lower for k in ("delay", "delayed", "flag", "stalled", "anomal", "willamb", "विलंब", "देरी")):
+        delayed = list(
+            db.scalars(
+                select(Project)
+                .where(Project.deleted_at.is_(None), Project.status.in_(["delayed", "stalled", "flagged"]))
+                .limit(8)
+            ).all()
+        )
+        context["delayed_projects"] = [
+            {
+                "project_code": p.project_code,
+                "name": p.name,
+                "status": p.status,
+                "physical_progress_pct": p.official_physical_progress_pct,
+                "source_url": p.source_url,
+            }
+            for p in delayed
+        ]
+
     # National summary + FY comparison
     national_fin = compute_reconciled_financials(db)
     analytics = get_national_analytics_bundle(db)
