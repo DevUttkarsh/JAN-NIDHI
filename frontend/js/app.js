@@ -21,11 +21,13 @@
     var root = document.getElementById("app-root");
     if (!root) return;
 
-    ui.renderHeader(path);
-    var floatingAi = document.getElementById("floating-ai-root");
-    if (floatingAi) {
-      var isAuthRoute = path === "/login" || path === "/signup" || path === "/admin/login";
-      floatingAi.classList.toggle("is-hidden", isAuthRoute);
+    var isAuthRoute = path === "/login" || path === "/signup";
+    document.body.classList.toggle("is-auth-page", isAuthRoute);
+
+    if (!isAuthRoute) {
+      ui.renderSidebar(path);
+      ui.renderHeader(path);
+      ui.renderFooter();
     }
     global.scrollTo({ top: 0, behavior: "instant" });
 
@@ -54,8 +56,9 @@
 
     if (path === "/login") return authAdmin.login(root);
     if (path === "/signup") return authAdmin.signup(root);
-    if (path === "/admin/login") return authAdmin.adminLogin(root);
     if (path === "/admin") return authAdmin.admin(root);
+    if (path === "/privacy") return authAdmin.privacy(root);
+    if (path === "/terms") return authAdmin.terms(root);
 
     return pub.home(root);
   }
@@ -74,14 +77,21 @@
 
   global.addEventListener("hashchange", route);
   global.addEventListener("jannidhi:themechange", function () {
-    route();
+    var p = parseHash().path;
+    ui.renderHeader(p);
+    if (p === "/" || p === "" || p === "/dashboard") {
+      route();
+    }
   });
   global.addEventListener("jannidhi:authchange", function () {
-    ui.renderHeader(parseHash().path);
+    var p = parseHash().path;
+    if (p !== "/login" && p !== "/signup") {
+      ui.renderSidebar(p);
+      ui.renderHeader(p);
+    }
   });
 
   document.addEventListener("DOMContentLoaded", function () {
-    ui.renderFooter();
     ui.renderFloatingAssistant();
     route();
     pollLiveHealth();
