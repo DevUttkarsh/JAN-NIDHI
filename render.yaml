@@ -116,13 +116,6 @@ services:
 
   - type: web
     name: jannidhi-frontend
-    runtime: node
+    runtime: static
     rootDir: frontend
-    plan: free
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start -- -p $PORT
-    envVars:
-      - key: NODE_VERSION
-        value: "20"
-      - key: NEXT_PUBLIC_API_URL
-        value: https://jannidhi-backend.onrender.com/api/v1
+    staticPublishPath: .

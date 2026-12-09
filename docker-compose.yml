@@ -27,19 +27,19 @@ services:
       timeout: 5s
       retries: 10
 
-  backend:
+  app:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
-    container_name: jannidhi-backend
+    container_name: jannidhi-app
     env_file:
-      - ./backend/.env.example
+      - .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jannidhi}:${POSTGRES_PASSWORD:-jannidhi_dev}@postgres:5432/${POSTGRES_DB:-jannidhi}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
-      BACKEND_CORS_ORIGINS: http://localhost:3000
+      BACKEND_CORS_ORIGINS: http://localhost:8000,http://localhost:3000
     ports:
       - "8000:8000"
     depends_on:
@@ -50,12 +50,12 @@ services:
 
   worker:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
     container_name: jannidhi-worker
-    command: celery -A app.workers.celery_app worker --loglevel=info
+    command: sh -c "cd /app/backend && celery -A app.workers.celery_app worker --loglevel=info"
     env_file:
-      - ./backend/.env.example
+      - .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jannidhi}:${POSTGRES_PASSWORD:-jannidhi_dev}@postgres:5432/${POSTGRES_DB:-jannidhi}
       REDIS_URL: redis://redis:6379/0
@@ -69,12 +69,12 @@ services:
 
   beat:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
     container_name: jannidhi-beat
-    command: celery -A app.workers.celery_app beat --loglevel=info
+    command: sh -c "cd /app/backend && celery -A app.workers.celery_app beat --loglevel=info"
     env_file:
-      - ./backend/.env.example
+      - .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jannidhi}:${POSTGRES_PASSWORD:-jannidhi_dev}@postgres:5432/${POSTGRES_DB:-jannidhi}
       REDIS_URL: redis://redis:6379/0
@@ -85,20 +85,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
-    container_name: jannidhi-frontend
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
 
 volumes:
   postgres_data:

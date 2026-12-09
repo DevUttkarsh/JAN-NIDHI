@@ -391,7 +391,13 @@ def seed_all(db: Session) -> None:
                 key="ai_config",
                 value_json={
                     "provider": settings.AI_PROVIDER,
-                    "model": settings.OPENAI_MODEL,
+                    "model": (
+                        settings.GROQ_MODEL
+                        if settings.AI_PROVIDER == "groq"
+                        else settings.NVIDIA_MODEL
+                        if settings.AI_PROVIDER == "nvidia"
+                        else settings.OPENAI_MODEL
+                    ),
                     "supported_languages": ["en", "hi"],
                     "citation_strict_mode": True,
                 },

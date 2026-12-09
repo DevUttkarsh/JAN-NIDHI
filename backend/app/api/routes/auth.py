@@ -31,6 +31,7 @@ from app.schemas.auth import (
     UserSummarySchema,
 )
 from app.services.email_service import send_email
+from app.services.email_templates import render_notification_email, render_otp_email
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 _EMAIL_ADAPTER = TypeAdapter(EmailStr)
@@ -204,22 +205,17 @@ async def request_otp(payload: OtpRequestPayload, db: Session = Depends(get_db))
     db.commit()
 
     expiry_minutes = max(1, settings.OTP_EXPIRY_SECONDS // 60)
+    body_text, body_html = render_otp_email(
+        code=code,
+        purpose=payload.purpose,
+        expiry_minutes=expiry_minutes,
+        cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
+    )
     delivery = await send_email(
         to_email=target,
         subject="JAN NIDHI — Your One-Time Passcode (OTP)",
-        body_text=(
-            f"Your JAN NIDHI email verification code is: {code}\n\n"
-            f"This code expires in {expiry_minutes} minutes. "
-            f"You may request another code after {settings.OTP_RESEND_COOLDOWN_SECONDS} seconds."
-        ),
-        body_html=(
-            '<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:20px;">'
-            '<h2 style="color:#102a43;margin-bottom:8px;">JAN NIDHI Email Verification Code</h2>'
-            '<p style="color:#334e68;">Use this 6-digit One-Time Passcode (OTP) to continue:</p>'
-            f'<div style="font-size:28px;font-weight:700;letter-spacing:6px;background:#f0f4f8;padding:14px 20px;border-radius:8px;text-align:center;color:#102a43;">{code}</div>'
-            f'<p style="color:#627d98;font-size:12px;margin-top:16px;">Valid for {expiry_minutes} minutes. Never share this code with anyone.</p>'
-            "</div>"
-        ),
+        body_text=body_text,
+        body_html=body_html,
     )
     email_sent = bool(delivery.get("sent"))
     allow_preview = settings.ENVIRONMENT in {"development", "test"} or settings.OTP_ALLOW_PREVIEW_FALLBACK
@@ -289,17 +285,22 @@ async def send_login_credentials_email(
 ):
     """Send platform access instructions to a configured recipient when email provider is active."""
     settings = get_settings()
-    body = (
-        "JAN NIDHI Platform Login Credentials\n\n"
-        f"Admin Portal URL: /admin/login\n"
-        f"Super Admin Email: {settings.ADMIN_BOOTSTRAP_EMAIL}\n"
-        f"Bootstrap Password: {settings.ADMIN_BOOTSTRAP_PASSWORD}\n\n"
-        "Please change the bootstrap password after first login in production."
+    body, body_html = render_notification_email(
+        badge="Admin Access",
+        title="JAN NIDHI Platform Login Credentials",
+        subtitle="Use these credentials to access the JAN NIDHI Administrative Control Desk.",
+        message="Please change the bootstrap password immediately after your first sign-in in production.",
+        details={
+            "Admin Portal": "/admin/login",
+            "Super Admin Email": settings.ADMIN_BOOTSTRAP_EMAIL,
+            "Bootstrap Password": settings.ADMIN_BOOTSTRAP_PASSWORD,
+        },
     )
     res = await send_email(
         to_email=recipient_email,
         subject="JAN NIDHI — Platform Login Credentials",
         body_text=body,
+        body_html=body_html,
     )
     return {"recipient": recipient_email, **res}
 

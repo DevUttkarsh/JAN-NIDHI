@@ -10,22 +10,31 @@ JAN NIDHI is an independent, API-first, data-driven, AI-enabled **National Gover
 - **Honest Geographical Coverage**: Supports India → State/UT (all 28 States + 8 UTs) → District → Block/City → Municipality/Panchayat → Department → Scheme → Project, clearly marking unintegrated jurisdictions as `Not integrated`.
 
 ## Architecture
-- **Frontend (`frontend/`)**: Next.js App Router, React, TypeScript, Tailwind CSS, Recharts, Leaflet, TanStack Query, React Hook Form + Zod.
-  - **Public Citizen Portal**: 17 routes (`/`, `/dashboard`, `/states`, `/departments`, `/schemes`, `/projects`, `/fund-tracker`, `/expenditure-tracker`, `/contractors`, `/progress`, `/analytics`, `/map`, `/documents`, `/data-sources`, `/data-coverage`, `/feedback`, `/about`).
-  - **Administrative Portal**: `/admin` & `/admin/login` (19 modules, 4-role RBAC, immutable audit logs).
-  - **JAN NIDHI AI Assistant**: `/assistant` & global floating chat widget (English & Hindi, SQL + RAG + Speech input/output).
-- **Backend (`backend/`)**: Python 3.12+, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL (+ optional PostGIS & pgvector), Celery + Redis, HTTPX connectors (`data.gov.in`, `PFMS`, `PAIMANA`, State `IFMS`, `eGramSwaraj`).
+- **Frontend (`frontend/`)**: Pure **HTML5, CSS3, and Vanilla ES6+ JavaScript** (no React/Next.js build step), Chart.js, Leaflet, and Lucide icons, with Light / Dark / System theme support, skeleton loaders, toast notifications, and responsive layouts for Laptop, Tablet, and Mobile/Android.
+  - **Public Citizen Portal**: Home, National Dashboard, States & UTs, Departments, Schemes, Projects, Fund Tracker, Expenditure Tracker (+ CSV export), Contractors, Project Progress, Analytics, India Map, Documents & Reports, Data Sources, Data Coverage, Citizen Feedback, About.
+  - **Administrative Portal**: `#/admin` & `#/admin/login` (19 modules, 4-role RBAC, immutable audit logs).
+  - **JAN NIDHI AI Assistant**: `#/assistant` & global floating chat widget (English & Hindi, SQL + RAG grounded responses).
+- **Backend (`backend/`)**: Python 3.12+, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL (`pgvector`), Celery + Redis, HTTPX connectors (`data.gov.in`, `PFMS`, `PAIMANA`, State `IFMS`, `eGramSwaraj`).
+- **Transactional Email (Brevo)**: `sib-api-v3-sdk` (with HTTP v3 + SMTP + Resend fallbacks) and JAN NIDHI branded HTML email templates for OTP verification, citizen feedback receipts, and security notifications.
+- **Unified Root Entrypoint (`main.py`)**: Serves both the FastAPI API (`/api/v1/*`) and the pure HTML/CSS/JS frontend (`/`) from a single process.
 
-## Local Development (Docker Compose)
+## Local Development (Docker Compose — Recommended)
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
-- Frontend: `http://localhost:3000`
-- Backend API & Swagger Docs: `http://localhost:8000/api/v1/docs`
+- **Web App (Frontend + Backend)**: `http://localhost:8000`
+- **Backend API & Swagger Docs**: `http://localhost:8000/api/v1/docs`
+- **Health Check**: `http://localhost:8000/api/v1/health`
+
+## Local Run Without Docker
+```bash
+pip install -r requirements.txt
+python main.py
+```
 
 ## Deployment on Render
 1. Push this repository to GitHub.
 2. In Render Dashboard, select **New → Blueprint** and connect the repository (`render.yaml` is included at the root).
-3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, `jannidhi-backend`, `jannidhi-worker`, `jannidhi-sync-cron`, and `jannidhi-frontend`.
-4. Set optional secrets in Render (`DATA_GOV_API_KEY`, `OPENAI_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`, etc.) and verify `/api/v1/health`.
+3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, `jannidhi-backend`, and `jannidhi-frontend` (static site).
+4. Set secrets in Render (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `GROQ_API_KEY` or `OPENAI_API_KEY`, `DATA_GOV_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`) and verify `/api/v1/health`.

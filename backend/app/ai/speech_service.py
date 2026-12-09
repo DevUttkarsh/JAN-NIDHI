@@ -4,8 +4,17 @@ from app.core.config import get_settings
 
 
 async def transcribe_audio(file_bytes: bytes, filename: str, language: str = "en") -> dict:
-    """Transcribe speech using OpenAI-compatible audio endpoint when configured, else return guidance."""
+    """Transcribe speech using Groq Whisper or OpenAI-compatible audio endpoint when configured, else return guidance."""
     settings = get_settings()
+    if settings.GROQ_API_KEY:
+        url = f"{settings.GROQ_BASE_URL.rstrip('/')}/audio/transcriptions"
+        headers = {"Authorization": f"Bearer {settings.GROQ_API_KEY}"}
+        files = {"file": (filename, file_bytes)}
+        data = {"model": "whisper-large-v3-turbo", "language": language[:2]}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, headers=headers, files=files, data=data)
+            if resp.status_code == 200:
+                return {"text": resp.json().get("text", ""), "provider": "groq:whisper-large-v3-turbo"}
     if settings.OPENAI_API_KEY:
         url = f"{settings.OPENAI_BASE_URL.rstrip('/')}/audio/transcriptions"
         headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}

@@ -1,8 +1,11 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
     admin,
@@ -120,3 +123,15 @@ for route_module in (
     admin,
 ):
     app.include_router(route_module.router, prefix=settings.API_V1_PREFIX)
+
+
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+if (FRONTEND_DIR / "index.html").is_file():
+    for asset_dir in ("css", "js"):
+        target_dir = FRONTEND_DIR / asset_dir
+        if target_dir.is_dir():
+            app.mount(f"/{asset_dir}", StaticFiles(directory=str(target_dir)), name=f"frontend-{asset_dir}")
+
+    @app.get("/", include_in_schema=False)
+    def serve_frontend_index():
+        return FileResponse(str(FRONTEND_DIR / "index.html"))

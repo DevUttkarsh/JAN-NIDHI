@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -37,7 +37,10 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: str = "http://localhost:3000"
 
     # AI / LLM provider configuration
-    AI_PROVIDER: Literal["hosted_openai", "nvidia", "ollama", "fallback"] = "fallback"
+    AI_PROVIDER: Literal["groq", "nvidia", "hosted_openai", "ollama", "fallback"] = "fallback"
+    GROQ_API_KEY: str = ""
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_MODEL: str = "qwen/qwen3.8-27b"
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"
@@ -64,7 +67,10 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: str = ""
     S3_REGION: str = "ap-south-1"
 
-    # Email / OTP Delivery (SMTP / Brevo or Resend)
+    # Email / OTP Delivery (Brevo API / SMTP / Resend)
+    BREVO_API_KEY: str = ""
+    BREVO_SENDER_NAME: str = "JAN NIDHI"
+    BREVO_SENDER_EMAIL: str = "noreply@jannidhi.org"
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""

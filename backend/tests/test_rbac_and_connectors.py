@@ -366,6 +366,68 @@ async def test_nvidia_nim_provider_and_fallback(monkeypatch):
         get_settings.cache_clear()
 
 
+async def test_groq_provider_and_fallback(monkeypatch):
+    import httpx
+
+    from app.ai.llm_provider import LLMProvider
+
+    monkeypatch.setenv("AI_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    get_settings.cache_clear()
+    text, used = await LLMProvider().generate(
+        system_prompt="sys",
+        user_prompt="usr",
+        fallback_answer="grounded fallback",
+    )
+    assert text == "grounded fallback"
+    assert used == "database_grounded_fallback"
+
+    captured = {}
+
+    class DummyResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "<think>internal</think>Verified Groq reply"}}]}
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["json"] = json
+            return DummyResp()
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test-key")
+    monkeypatch.setenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setattr(httpx, "AsyncClient", DummyClient)
+    get_settings.cache_clear()
+    try:
+        text2, used2 = await LLMProvider().generate(
+            system_prompt="sys",
+            user_prompt="usr",
+            fallback_answer="grounded fallback",
+        )
+        assert text2 == "Verified Groq reply"
+        assert used2 == "groq:qwen/qwen3.8-27b"
+        assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
+        assert captured["json"]["model"] == "qwen/qwen3.8-27b"
+        assert captured["headers"]["Authorization"] == "Bearer gsk-test-key"
+    finally:
+        monkeypatch.setenv("AI_PROVIDER", "fallback")
+        monkeypatch.setenv("GROQ_API_KEY", "")
+        get_settings.cache_clear()
+
+
 def test_connector_persists_normalized_project_and_financials():
     from app.models import ApiConnector, FundAllocation, FundRelease
     from app.services.open_data_ingestion import persist_normalized_project_record

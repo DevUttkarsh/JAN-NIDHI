@@ -2,6 +2,11 @@ import os
 
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DATABASE_URL"] = "sqlite:///./test_jannidhi.db"
+os.environ["BREVO_API_KEY"] = ""
+os.environ["RESEND_API_KEY"] = ""
+os.environ["SMTP_HOST"] = ""
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

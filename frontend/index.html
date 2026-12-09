@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>JAN NIDHI — National Government Fund Tracking &amp; Accountability Platform</title>
+  <meta name="description" content="Every Rupee Accounted For. Every Project Visible. Independent public transparency and monitoring platform for India." />
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem("jan_nidhi_theme_v2") || "dark";
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var isDark = mode === "dark" || (mode === "system" && prefersDark);
+        document.documentElement.classList.toggle("dark", isDark);
+      } catch (e) {
+        document.documentElement.classList.add("dark");
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261209-3" />
+</head>
+<body>
+  <div id="site-shell" class="app-layout">
+    <!-- Persistent Sidebar Navigation (hidden on auth pages) -->
+    <aside id="app-sidebar" class="app-sidebar" aria-label="Primary navigation"></aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Main Workspace Column -->
+    <div class="app-workspace">
+      <!-- Slim Top Command Bar (hidden on auth pages) -->
+      <header id="site-header" class="topbar"></header>
+
+      <!-- Main Dynamic View -->
+      <main id="app-root" class="app-main" tabindex="-1"></main>
+
+      <!-- Minimal Workspace Footer (hidden on auth pages) -->
+      <footer id="site-footer" class="workspace-footer"></footer>
+    </div>
+  </div>
+
+  <!-- Floating AI Assistant (hidden on auth pages) -->
+  <div id="floating-ai-root"></div>
+
+  <!-- Global Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/config.js?v=20261209-3"></script>
+  <script src="/js/theme.js?v=20261209-3"></script>
+  <script src="/js/toast.js?v=20261209-3"></script>
+  <script src="/js/api.js?v=20261209-3"></script>
+  <script src="/js/components.js?v=20261209-3"></script>
+  <script src="/js/pages-public.js?v=20261209-3"></script>
+  <script src="/js/pages-data.js?v=20261209-3"></script>
+  <script src="/js/pages-auth-admin.js?v=20261209-3"></script>
+  <script src="/js/app.js?v=20261209-3"></script>
+</body>
+</html>
