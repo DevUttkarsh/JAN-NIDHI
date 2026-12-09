@@ -474,7 +474,7 @@
       try {
         var res = await api.apiFetch("/chatbot/query", {
           method: "POST",
-          body: JSON.stringify({ question: q, language: lang }),
+          body: JSON.stringify({ message: q, language: lang }),
         });
         var providerTag = res.provider_used ? '<span class="chat-provider-pill">Model: ' + esc(res.provider_used) + '</span>' : "";
         document.getElementById(lid).outerHTML =
