@@ -2,14 +2,34 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import PermissionCode, has_permission
 from app.core.security import decode_token
 from app.database.connection import get_db
-from app.models import AuditLog, User
+from app.models import AuditLog, RevokedToken, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def _validate_access_payload(payload: dict | None, db: Session) -> User | None:
+    if not payload or payload.get("type") != "access":
+        return None
+    jti = payload.get("jti")
+    if jti and db.scalar(select(RevokedToken).where(RevokedToken.jti == str(jti))):
+        return None
+    try:
+        user_id = UUID(str(payload.get("sub")))
+    except ValueError:
+        return None
+    user = db.get(User, user_id)
+    if not user or not user.is_active:
+        return None
+    token_ver = payload.get("tv")
+    if token_ver is not None and int(token_ver) != int(getattr(user, "token_version", 0)):
+        return None
+    return user
 
 
 def get_current_user(
@@ -21,14 +41,9 @@ def get_current_user(
     payload = decode_token(credentials.credentials)
     if not payload or payload.get("type") != "access":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token")
-    try:
-        user_id = UUID(str(payload.get("sub")))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed token subject") from exc
-
-    user = db.get(User, user_id)
-    if not user or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account inactive or not found")
+    user = _validate_access_payload(payload, db)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session revoked, expired, or inactive")
     return user
 
 
@@ -40,16 +55,7 @@ def get_optional_current_user(
     if not credentials:
         return None
     payload = decode_token(credentials.credentials)
-    if not payload or payload.get("type") != "access":
-        return None
-    try:
-        user_id = UUID(str(payload.get("sub")))
-    except ValueError:
-        return None
-    user = db.get(User, user_id)
-    if not user or not user.is_active:
-        return None
-    return user
+    return _validate_access_payload(payload, db)
 
 
 def require_permission(permission: PermissionCode):
@@ -68,20 +74,26 @@ def require_permission(permission: PermissionCode):
 def record_audit_log(
     db: Session,
     *,
-    actor: User,
+    actor: User | None,
     action: str,
     resource_type: str,
     resource_id: str | None = None,
     before_state: dict | None = None,
     after_state: dict | None = None,
     request: Request | None = None,
+    actor_email: str | None = None,
 ) -> None:
-    """Persist an immutable audit log entry for every administrative action."""
-    ip_addr = request.client.host if (request and request.client) else None
+    """Persist an immutable audit log entry for administrative and security actions."""
+    xff = request.headers.get("x-forwarded-for") if request else None
+    ip_addr = (
+        xff.split(",")[0].strip()
+        if xff
+        else (request.client.host if (request and request.client) else None)
+    )
     db.add(
         AuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
+            actor_id=actor.id if actor else None,
+            actor_email=actor.email if actor else actor_email,
             action=action,
             resource_type=resource_type,
             resource_id=resource_id,

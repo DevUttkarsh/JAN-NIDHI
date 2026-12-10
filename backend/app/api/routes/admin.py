@@ -1,4 +1,6 @@
+import re
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -6,7 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import record_audit_log, require_permission
+from app.core.config import get_settings
 from app.core.permissions import PermissionCode
+from app.core.security import validate_public_http_url
 from app.database.connection import check_database_health, get_db
 from app.models import (
     ApiConnector,
@@ -525,6 +529,49 @@ def admin_create_scheme(
     return {"id": str(sch.id), "name": sch.name}
 
 
+_ALLOWED_UPLOAD_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv"}
+_EXECUTABLE_MAGIC = (b"MZ", b"\x7fELF", b"#!")
+
+
+def _validate_uploaded_document(filename: str | None, raw_bytes: bytes, content_type: str | None) -> tuple[str, str]:
+    settings = get_settings()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(raw_bytes) > settings.MAX_UPLOAD_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds maximum 5 MB size limit.")
+
+    base_name = Path(filename or "document.pdf").name
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", base_name).lstrip(".") or "document.pdf"
+    ext = Path(safe_name).suffix.lower()
+    if ext not in _ALLOWED_UPLOAD_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Unsupported file extension. Allowed: PDF, PNG, JPG, TXT, CSV.")
+
+    if raw_bytes.startswith(_EXECUTABLE_MAGIC):
+        raise HTTPException(status_code=400, detail="Executable files are strictly prohibited.")
+
+    if ext == ".pdf":
+        if not raw_bytes.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Invalid PDF file header.")
+        return safe_name, "application/pdf"
+    if ext == ".png":
+        if not raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise HTTPException(status_code=400, detail="Invalid PNG image header.")
+        return safe_name, "image/png"
+    if ext in {".jpg", ".jpeg"}:
+        if not raw_bytes.startswith(b"\xff\xd8\xff"):
+            raise HTTPException(status_code=400, detail="Invalid JPEG image header.")
+        return safe_name, "image/jpeg"
+
+    # TXT / CSV: ensure valid UTF-8 and reject embedded HTML/script payloads
+    try:
+        decoded_text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="Text/CSV uploads must be valid UTF-8.") from exc
+    if "<script" in decoded_text.lower() or "<svg" in decoded_text.lower():
+        raise HTTPException(status_code=400, detail="Active HTML/script content is not allowed in text uploads.")
+    return safe_name, ("text/csv" if ext == ".csv" else "text/plain")
+
+
 @router.post("/documents", status_code=status.HTTP_201_CREATED)
 async def admin_upload_document(
     request: Request,
@@ -537,13 +584,20 @@ async def admin_upload_document(
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission(PermissionCode.UPLOAD_DOCUMENTS)),
 ):
+    validated_source_url: str | None = None
+    if source_url and source_url.strip():
+        try:
+            validated_source_url = validate_public_http_url(source_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     object_key = None
-    file_url = source_url or ""
+    file_url = validated_source_url or ""
     mime_type = "application/pdf"
     if file is not None:
         raw_bytes = await file.read()
-        mime_type = file.content_type or "application/pdf"
-        object_key = f"documents/{uuid4()}-{file.filename or 'document.pdf'}"
+        safe_name, mime_type = _validate_uploaded_document(file.filename, raw_bytes, file.content_type)
+        object_key = f"documents/{uuid4()}-{safe_name}"
         uploaded_url = upload_to_object_storage(raw_bytes, object_key, mime_type)
         if uploaded_url:
             file_url = uploaded_url
@@ -562,7 +616,7 @@ async def admin_upload_document(
         mime_type=mime_type,
         extracted_text=extracted_text,
         project_id=project_id,
-        source_url=source_url or file_url,
+        source_url=validated_source_url or file_url,
     )
     record_audit_log(
         db,

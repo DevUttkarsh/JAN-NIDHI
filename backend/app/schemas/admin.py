@@ -1,6 +1,8 @@
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.security import validate_password_strength, validate_public_http_url
 
 
 class AdminUserCreateRequest(BaseModel):
@@ -8,6 +10,13 @@ class AdminUserCreateRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=180)
     password: str | None = Field(default=None, min_length=8)
     role_code: str
+
+    @field_validator("password")
+    @classmethod
+    def check_admin_user_password(cls, v: str | None) -> str | None:
+        if v is not None and v.strip():
+            return validate_password_strength(v)
+        return v
 
 
 class AdminUserRoleUpdateRequest(BaseModel):
@@ -24,6 +33,11 @@ class SourceCreateRequest(BaseModel):
     integration_status: str = "pending_authorization"
     update_frequency: str | None = None
     coverage_limitations: str | None = None
+
+    @field_validator("base_url")
+    @classmethod
+    def check_base_url_ssrf(cls, v: str) -> str:
+        return validate_public_http_url(v)
 
 
 class ConnectorUpdateRequest(BaseModel):

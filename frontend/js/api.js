@@ -47,6 +47,16 @@
 
   function clearStoredAuth() {
     try {
+      var tok = getStoredToken();
+      var refTok = localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY);
+      if (tok) {
+        var base = global.JanNidhiConfig.getApiBaseUrl();
+        fetch(base + "/auth/logout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+          body: JSON.stringify({ refresh_token: refTok || null }),
+        }).catch(function () {});
+      }
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_KEY);
       localStorage.removeItem(USER_KEY);

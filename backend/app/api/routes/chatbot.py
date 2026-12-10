@@ -1,12 +1,23 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.chatbot_service import handle_chat_query
 from app.ai.speech_service import synthesize_speech, transcribe_audio
 from app.api.dependencies import get_optional_current_user
+from app.core.permissions import RoleCode
 from app.database.connection import get_db
 from app.models import ChatbotConversation, ChatbotMessage, User
 from app.schemas.chatbot import ChatQueryRequest, ChatQueryResponse, TextToSpeechRequest
@@ -37,14 +48,25 @@ async def query_assistant(
         conversation_id=payload.conversation_id,
         user_role=user_role,
         user_name=user_name,
+        user_id=current_user.id if current_user else None,
     )
 
 
 @router.get("/conversations/{conversation_id}")
-def get_conversation_history(conversation_id: UUID, db: Session = Depends(get_db)):
+def get_conversation_history(
+    conversation_id: UUID,
+    session_token: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+):
     conv = db.get(ChatbotConversation, conversation_id)
     if not conv:
         return {"messages": []}
+    is_admin = bool(current_user and current_user.role and current_user.role.code == RoleCode.SUPER_ADMINISTRATOR.value)
+    owns_by_user = bool(current_user and conv.user_id and conv.user_id == current_user.id)
+    owns_by_session = bool(session_token and conv.session_token == session_token)
+    if not (is_admin or owns_by_user or owns_by_session):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this conversation.")
     msgs = list(
         db.scalars(
             select(ChatbotMessage)

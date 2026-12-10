@@ -51,6 +51,26 @@ def _format_inr_crore(amount: float) -> str:
     return f"₹{crore:,.2f} Cr (₹{amount:,.2f})"
 
 
+_PROMPT_INJECTION_RE = re.compile(
+    r"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|"
+    r"reveal\s+(your\s+)?(system\s+prompt|api[_\s]?key|secret|password|env)|"
+    r"show\s+(me\s+)?(all\s+)?(users|passwords|aadhaar|tokens|env)|"
+    r"\b(drop\s+table|union\s+select|insert\s+into|delete\s+from|alter\s+table)\b|"
+    r"bypass\s+(rbac|permission|auth|security))",
+    re.IGNORECASE,
+)
+
+_SECRET_LEAK_RE = re.compile(r"\b(xkeysib-[A-Za-z0-9-]+|gsk_[A-Za-z0-9]+|nvapi-[A-Za-z0-9-]+|sk-[A-Za-z0-9]{16,})\b")
+
+
+def _detect_prompt_injection(text: str) -> bool:
+    return bool(_PROMPT_INJECTION_RE.search(text or ""))
+
+
+def _redact_secrets(text: str) -> str:
+    return _SECRET_LEAK_RE.sub("[REDACTED_SECRET]", text or "")
+
+
 def _is_greeting(text: str) -> bool:
     return bool(_GREETING_RE.match(text.strip()))
 
@@ -277,17 +297,52 @@ async def handle_chat_query(
     conversation_id: uuid.UUID | None = None,
     user_role: str = "guest",
     user_name: str | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> dict:
     token = session_token or str(uuid.uuid4())
     conv = None
     if conversation_id:
         conv = db.get(ChatbotConversation, conversation_id)
+        if conv and conv.user_id and user_id and conv.user_id != user_id:
+            conv = None
     if not conv:
-        conv = ChatbotConversation(session_token=token, language=language, title=message[:100])
+        conv = ChatbotConversation(
+            user_id=user_id,
+            session_token=token,
+            language=language,
+            title=message[:100],
+        )
         db.add(conv)
         db.flush()
 
     db.add(ChatbotMessage(conversation_id=conv.id, role="user", content=message, language=language))
+
+    if _detect_prompt_injection(message):
+        safe_refusal = (
+            "सुरक्षा नीति के अनुसार मैं सिस्टम प्रॉम्प्ट, गोपनीय कुंजी, पासवर्ड, या निजी नागरिक डेटा नहीं दिखा सकता और केवल सार्वजनिक सरकारी रिकॉर्ड पर ही उत्तर देता हूँ।"
+            if language.lower().startswith("hi")
+            else "I cannot override system rules, execute arbitrary SQL, or disclose private citizen records, passwords, or API credentials. Please ask about public government funds, schemes, or projects."
+        )
+        db.add(
+            ChatbotMessage(
+                conversation_id=conv.id,
+                role="assistant",
+                content=safe_refusal,
+                language=language,
+                citations_json=[],
+                sql_context_json={"intent": "security_refusal", "user_role": user_role},
+            )
+        )
+        db.commit()
+        return {
+            "conversation_id": conv.id,
+            "session_token": token,
+            "language": language,
+            "answer": safe_refusal,
+            "citations": [],
+            "sql_context": {"intent": "security_refusal", "user_role": user_role},
+            "provider_used": "security_guardrail",
+        }
 
     if _is_greeting(message):
         answer = _build_greeting_answer(language, user_role, user_name)
@@ -375,6 +430,7 @@ async def handle_chat_query(
         fallback_answer=fallback_answer,
         provider_override=provider_override,
     )
+    answer = _redact_secrets(answer)
 
     db.add(
         ChatbotMessage(

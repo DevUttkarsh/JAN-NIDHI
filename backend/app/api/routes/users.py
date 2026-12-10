@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import record_audit_log, require_permission
 from app.core.permissions import PermissionCode
-from app.core.security import hash_password
+from app.core.security import hash_password, mask_aadhaar
 from app.database.connection import get_db
 from app.models import Permission, Role, User
 from app.schemas.admin import AdminUserCreateRequest, AdminUserRoleUpdateRequest
@@ -30,7 +30,7 @@ def list_users(
             "phone_number": u.phone_number,
             "full_name": u.full_name,
             "dob": u.dob,
-            "aadhaar_number": u.aadhaar_number,
+            "aadhaar_number": mask_aadhaar(u.aadhaar_number),
             "photo_data": u.photo_data,
             "state_name": u.state_name,
             "district_name": u.district_name,

@@ -1,8 +1,9 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.core.security import validate_password_strength
 from app.schemas.common import ORMBaseSchema
 
 
@@ -26,6 +27,11 @@ class RegisterRequest(BaseModel):
     dob: str | None = Field(default=None, max_length=20)
     aadhaar_number: str | None = Field(default=None, max_length=20)
     photo_data: str | None = Field(default=None, max_length=250000)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
 
     @model_validator(mode="after")
     def validate_citizen_kyc(self):
@@ -105,10 +111,29 @@ class PasswordResetPayload(BaseModel):
     otp_code: str = Field(min_length=6, max_length=6, pattern="^\\d{6}$")
     new_password: str = Field(min_length=8)
 
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
 
 class ChangePasswordRequest(BaseModel):
     current_password: str | None = None
     new_password: str = Field(min_length=8)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_changed_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+
+class MfaVerifyRequest(BaseModel):
+    challenge_token: str = Field(min_length=16)
+    otp_code: str = Field(min_length=6, max_length=6, pattern="^\\d{6}$")
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
 
 
 class ProfileUpdateRequest(BaseModel):

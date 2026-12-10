@@ -112,3 +112,87 @@ def enforce_chatbot_rate_limit(
             {"count": count + 1, "last_seen_at": now},
             "Guest IP chatbot limit (max 3)",
         )
+
+
+def enforce_ip_rate_limit(
+    db: Session,
+    *,
+    request: Request,
+    scope: str,
+    max_requests: int = 30,
+    window_seconds: float = 60.0,
+    now_ts: float | None = None,
+) -> None:
+    """Sliding-window IP rate limit for auth, feedback, and sensitive API endpoints."""
+    now = now_ts if now_ts is not None else time.time()
+    client_ip = get_client_ip(request)
+    key = f"ip_rl_{scope}_{client_ip}"
+    with _LOCK:
+        bucket = _load_bucket(db, key)
+        raw_ts = bucket.get("timestamps") or []
+        active_ts = sorted(float(t) for t in raw_ts if 0 <= (now - float(t)) < window_seconds)
+        if len(active_ts) >= max_requests:
+            oldest = active_ts[0]
+            wait_seconds = max(1, int(math.ceil(window_seconds - (now - oldest))))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many requests. Please wait {wait_seconds}s before trying again.",
+                headers={"Retry-After": str(wait_seconds)},
+            )
+        active_ts.append(now)
+        _save_bucket(db, key, {"timestamps": active_ts}, f"IP rate limit for {scope}")
+
+
+LOGIN_MAX_FAILED_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 900.0  # 15 minutes
+
+
+def check_login_lockout(
+    db: Session,
+    *,
+    email: str,
+    client_ip: str,
+    now_ts: float | None = None,
+) -> None:
+    """Block login attempts after 5 consecutive failures within 15 minutes."""
+    now = now_ts if now_ts is not None else time.time()
+    key = f"login_fail_{email.strip().lower()}_{client_ip}"
+    with _LOCK:
+        bucket = _load_bucket(db, key)
+        raw_ts = bucket.get("timestamps") or []
+        active_ts = sorted(float(t) for t in raw_ts if 0 <= (now - float(t)) < LOGIN_LOCKOUT_SECONDS)
+        if len(active_ts) >= LOGIN_MAX_FAILED_ATTEMPTS:
+            wait_seconds = max(1, int(math.ceil(LOGIN_LOCKOUT_SECONDS - (now - active_ts[0]))))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Account temporarily locked due to too many failed login attempts. Try again in {wait_seconds}s.",
+                headers={"Retry-After": str(wait_seconds)},
+            )
+
+
+def record_failed_login(
+    db: Session,
+    *,
+    email: str,
+    client_ip: str,
+    now_ts: float | None = None,
+) -> int:
+    """Record a failed login attempt and return current active failure count."""
+    now = now_ts if now_ts is not None else time.time()
+    key = f"login_fail_{email.strip().lower()}_{client_ip}"
+    with _LOCK:
+        bucket = _load_bucket(db, key)
+        raw_ts = bucket.get("timestamps") or []
+        active_ts = sorted(float(t) for t in raw_ts if 0 <= (now - float(t)) < LOGIN_LOCKOUT_SECONDS)
+        active_ts.append(now)
+        _save_bucket(db, key, {"timestamps": active_ts}, "Failed login attempt tracker")
+        return len(active_ts)
+
+
+def clear_failed_logins(db: Session, *, email: str, client_ip: str) -> None:
+    """Reset failed login counter upon successful authentication."""
+    key = f"login_fail_{email.strip().lower()}_{client_ip}"
+    with _LOCK:
+        bucket = _load_bucket(db, key)
+        if bucket.get("timestamps"):
+            _save_bucket(db, key, {"timestamps": []}, "Failed login attempt tracker")

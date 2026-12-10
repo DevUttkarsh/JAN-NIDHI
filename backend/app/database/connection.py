@@ -100,6 +100,10 @@ def ensure_runtime_auth_schema() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN preferred_language VARCHAR(32) NOT NULL DEFAULT 'English'"))
             if "must_change_password" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
+            if "token_version" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"))
+            if "last_login_ip" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN last_login_ip VARCHAR(64)"))
             if dialect == "postgresql":
                 conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
 
@@ -124,3 +128,13 @@ def ensure_runtime_auth_schema() -> None:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_otp_codes_target ON otp_codes (target)"))
             if dialect == "postgresql":
                 conn.execute(text("ALTER TABLE otp_codes ALTER COLUMN email DROP NOT NULL"))
+
+        if inspector.has_table("feedback"):
+            fb_cols = {c["name"] for c in inspector.get_columns("feedback")}
+            if "user_id" not in fb_cols:
+                conn.execute(text("ALTER TABLE feedback ADD COLUMN user_id VARCHAR(36)"))
+
+        if inspector.has_table("chatbot_conversations"):
+            cc_cols = {c["name"] for c in inspector.get_columns("chatbot_conversations")}
+            if "user_id" not in cc_cols:
+                conn.execute(text("ALTER TABLE chatbot_conversations ADD COLUMN user_id VARCHAR(36)"))

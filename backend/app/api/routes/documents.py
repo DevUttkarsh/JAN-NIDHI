@@ -2,10 +2,11 @@ import re
 from html import escape
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
+from app.core.logging import logger
 from app.database.connection import get_db
 from app.models import Document, GovernmentSource, Project
 from app.schemas.public import DocumentItemSchema
@@ -25,10 +26,11 @@ def get_documents(
 
 
 @router.get("/{document_id}")
-def get_document_evidence(document_id: UUID, db: Session = Depends(get_db)):
+def get_document_evidence(document_id: UUID, request: Request, db: Session = Depends(get_db)):
     doc = db.get(Document, document_id)
     if not doc or doc.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Document not found")
+    logger.info("Document evidence accessed: doc_id=%s ip=%s", doc.id, request.client.host if request.client else "unknown")
     proj = db.get(Project, doc.project_id) if doc.project_id else None
     src = db.get(GovernmentSource, doc.source_id) if doc.source_id else None
     return {

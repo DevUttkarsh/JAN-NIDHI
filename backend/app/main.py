@@ -2,9 +2,9 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
@@ -57,6 +57,8 @@ async def lifespan(_app: FastAPI):
     if settings.ENVIRONMENT != "test" and settings.AUTO_SYNC_ENABLED:
         bg_task = asyncio.create_task(auto_sync_background_loop(stop_event))
 
+    if settings.ENVIRONMENT == "production" and "dev_only_secret_key" in settings.SECRET_KEY:
+        logger.critical("SECURITY WARNING: Default SECRET_KEY detected in production! Override SECRET_KEY immediately.")
     logger.info("JAN NIDHI API started in %s environment", settings.ENVIRONMENT)
     try:
         yield
@@ -68,12 +70,15 @@ async def lifespan(_app: FastAPI):
                 await bg_task
 
 
+_is_prod = settings.ENVIRONMENT == "production"
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="National Government Fund Tracking & Accountability Platform for India",
-    openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
-    docs_url=f"{settings.API_V1_PREFIX}/docs",
+    openapi_url=None if _is_prod else f"{settings.API_V1_PREFIX}/openapi.json",
+    docs_url=None if _is_prod else f"{settings.API_V1_PREFIX}/docs",
+    redoc_url=None,
     lifespan=lifespan,
 )
 
@@ -81,9 +86,46 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+_CSP_HEADER = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; "
+    "connect-src 'self' https://api.worldbank.org https://www.data.gov.in; "
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+)
+
+
+@app.middleware("http")
+async def security_headers_and_size_guard(request: Request, call_next):
+    content_len = request.headers.get("content-length")
+    if content_len:
+        try:
+            if int(content_len) > settings.MAX_REQUEST_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "Request payload too large."})
+        except ValueError:
+            return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
+    response.headers.setdefault("Content-Security-Policy", _CSP_HEADER)
+    if _is_prod:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
+@app.exception_handler(Exception)
+async def safe_global_exception_handler(_request: Request, exc: Exception):
+    logger.error("Unhandled server error (%s)", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "An internal error occurred."})
 
 
 @app.get(f"{settings.API_V1_PREFIX}/health", tags=["Health"])

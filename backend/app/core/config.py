@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     OTP_EXPIRY_SECONDS: int = 300
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
     OTP_ALLOW_PREVIEW_FALLBACK: bool = False
+    REQUIRE_ADMIN_MFA: bool | None = None
+    MAX_REQUEST_BODY_BYTES: int = 5_242_880  # 5 MB global request size guard
+    MAX_UPLOAD_FILE_BYTES: int = 5_242_880   # 5 MB max document upload
 
     # Self-updating background sync (runs automatically inside FastAPI without requiring Celery/paid cron)
     AUTO_SYNC_ENABLED: bool = True

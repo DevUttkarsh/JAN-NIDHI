@@ -249,6 +249,9 @@
         '<form id="login-pwd-form" class="stack">' +
           '<div><label class="field-label" for="login-email">Email</label><input id="login-email" type="email" class="input" required autocomplete="email" placeholder="you@example.com" /></div>' +
           renderPasswordField({ id: "login-pass", label: "Password", autocomplete: "current-password", minlength: 6 }) +
+          '<div id="login-mfa-step" class="stack" style="display:none;">' +
+            '<div><label class="field-label" for="login-mfa-code">Super Admin MFA Code (6-Digit OTP)</label><input id="login-mfa-code" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="one-time-code" class="input mono" placeholder="Enter 6-digit MFA code" /></div>' +
+          '</div>' +
           '<div class="auth-meta-row">' +
             '<label class="checkbox-row"><input id="login-remember" type="checkbox" checked /> <span>Remember me</span></label>' +
             '<button type="button" id="forgot-pwd-btn" class="link-btn">Forgot password?</button>' +
@@ -363,12 +366,29 @@
     document.getElementById("forgot-pwd-btn").addEventListener("click", showForgotMode);
     document.getElementById("fp-back-btn").addEventListener("click", showPasswordTab);
 
+    var mfaChallengeToken = null;
+    var mfaStep = document.getElementById("login-mfa-step");
+    var mfaCodeInput = document.getElementById("login-mfa-code");
+
     pwdForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       var remember = document.getElementById("login-remember").checked;
       setInlineFeedback(pwdFeedback, "");
-      setButtonLoading(pwdSubmit, true, "Logging in...", "Login");
+      setButtonLoading(pwdSubmit, true, "Logging in...", mfaChallengeToken ? "Verify MFA & Login" : "Login");
       try {
+        if (mfaChallengeToken) {
+          var mfaRes = await api.apiFetch("/auth/mfa/verify", {
+            method: "POST",
+            body: JSON.stringify({
+              challenge_token: mfaChallengeToken,
+              otp_code: mfaCodeInput.value.trim(),
+            }),
+          });
+          api.setStoredAuth(mfaRes, remember);
+          toast.show("MFA Verified", "Signed in as " + mfaRes.full_name, "success");
+          redirectAfterAuth(mfaRes);
+          return;
+        }
         var res = await api.apiFetch("/auth/login", {
           method: "POST",
           body: JSON.stringify({
@@ -376,6 +396,17 @@
             password: document.getElementById("login-pass").value,
           }),
         });
+        if (res && res.mfa_required) {
+          mfaChallengeToken = res.challenge_token;
+          mfaStep.style.display = "flex";
+          mfaCodeInput.required = true;
+          pwdSubmit.textContent = "Verify MFA & Login";
+          var mfaMsg = res.dev_otp_preview ? "Dev Preview MFA Code: " + res.dev_otp_preview : res.message;
+          setInlineFeedback(pwdFeedback, mfaMsg, "info");
+          toast.show("MFA Required", mfaMsg, "info");
+          mfaCodeInput.focus();
+          return;
+        }
         api.setStoredAuth(res, remember);
         toast.show("Welcome back", "Signed in as " + res.full_name, "success");
         redirectAfterAuth(res);
@@ -383,7 +414,7 @@
         setInlineFeedback(pwdFeedback, err.message, "danger");
         toast.show("Login failed", err.message, "danger");
       } finally {
-        setButtonLoading(pwdSubmit, false, "Logging in...", "Login");
+        setButtonLoading(pwdSubmit, false, "Logging in...", mfaChallengeToken ? "Verify MFA & Login" : "Login");
       }
     });
 
@@ -1210,16 +1241,13 @@
       setInlineFeedback(fb, "");
       setButtonLoading(btn, true, "Saving...", "Save Password & Continue");
       try {
-        await api.apiFetch("/auth/change-password", {
+        var pwdRes = await api.apiFetch("/auth/change-password", {
           method: "POST",
           body: JSON.stringify({ new_password: p1 }),
         });
-        try {
-          var stored = api.getStoredUser() || {};
-          stored.must_change_password = false;
-          if (localStorage.getItem("jan_nidhi_user")) localStorage.setItem("jan_nidhi_user", JSON.stringify(stored));
-          if (sessionStorage.getItem("jan_nidhi_user")) sessionStorage.setItem("jan_nidhi_user", JSON.stringify(stored));
-        } catch (err2) {}
+        if (pwdRes && pwdRes.access_token) {
+          api.setStoredAuth(pwdRes, !!localStorage.getItem("jan_nidhi_access_token"));
+        }
         toast.show("Password Set", "Your new password is active.", "success");
         global.location.hash = isAdminRole(user.role) ? "#/admin" : "#/dashboard";
       } catch (err) {
