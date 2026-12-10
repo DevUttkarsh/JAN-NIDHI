@@ -483,6 +483,71 @@
     }
   }
 
+  async function openDocumentModal(docId) {
+    var existing = document.getElementById("doc-evidence-modal");
+    if (existing) existing.remove();
+
+    var overlay = document.createElement("div");
+    overlay.id = "doc-evidence-modal";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
+    overlay.innerHTML =
+      '<div class="card" style="width:100%;max-width:720px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.35);">' +
+        '<div class="card-header flex-between" style="border-bottom:1px solid var(--border-color);">' +
+          '<div class="flex-row" style="gap:8px;"><i data-lucide="file-check-2" style="width:18px;height:18px;color:var(--text-accent);"></i><h3 class="card-title" style="margin:0;">Official Evidence Dossier</h3></div>' +
+          '<button type="button" id="doc-modal-close" class="btn btn-sm btn-outline" aria-label="Close">&times;</button>' +
+        '</div>' +
+        '<div id="doc-modal-body" class="card-body stack" style="overflow-y:auto;padding:20px;">' +
+          '<p class="text-secondary" style="margin:0;">Loading document evidence...</p>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    refreshIcons(overlay);
+
+    function closeModal() {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+    }
+    function onKey(e) { if (e.key === "Escape") closeModal(); }
+    document.addEventListener("keydown", onKey);
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) closeModal(); });
+    document.getElementById("doc-modal-close").addEventListener("click", closeModal);
+
+    var bodyEl = document.getElementById("doc-modal-body");
+    try {
+      var doc = await global.JanNidhiAPI.apiFetch("/documents/" + encodeURIComponent(docId));
+      var viewUrl = cfg.getApiBaseUrl() + "/documents/" + encodeURIComponent(docId) + "/view";
+      var docTypeLabel = cfg.formatStatusLabel(doc.document_type || "report");
+      var verLabel = cfg.formatStatusLabel(doc.verification_status || "unverified");
+      var extUrl = doc.source_url || doc.file_url;
+
+      bodyEl.innerHTML =
+        '<div class="flex-row" style="gap:8px;flex-wrap:wrap;">' +
+          badge(docTypeLabel, "navy") +
+          badge(verLabel, cfg.statusVariant(doc.verification_status || "verified")) +
+        '</div>' +
+        '<h2 style="margin:0;font-size:19px;line-height:1.35;">' + esc(doc.title || "Official Document") + '</h2>' +
+        '<div class="meta-grid">' +
+          '<div class="meta-item"><div class="meta-label">Project</div><div class="meta-value">' + esc(doc.project_name ? (doc.project_code ? doc.project_code + " · " : "") + doc.project_name : "General Record") + '</div></div>' +
+          '<div class="meta-item"><div class="meta-label">Source Portal</div><div class="meta-value">' + esc(doc.source_name || "Official Portal") + '</div></div>' +
+          '<div class="meta-item"><div class="meta-label">Published Date</div><div class="meta-value">' + esc(doc.published_date ? cfg.formatDate(doc.published_date) : "—") + '</div></div>' +
+        '</div>' +
+        '<div>' +
+          '<div class="field-label" style="margin-bottom:6px;">Extracted Evidence &amp; Summary</div>' +
+          '<div style="padding:14px 16px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-color);line-height:1.6;white-space:pre-wrap;">' +
+            esc(doc.extracted_text || "No extracted text available for this document.") +
+          '</div>' +
+        '</div>' +
+        '<div class="flex-row" style="gap:10px;flex-wrap:wrap;margin-top:4px;">' +
+          '<a href="' + esc(viewUrl) + '" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i data-lucide="printer" style="width:14px;height:14px;"></i> Open Printable Dossier</a>' +
+          (extUrl ? '<a href="' + esc(extUrl) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><i data-lucide="external-link" style="width:14px;height:14px;"></i> External Source URL</a>' : '') +
+        '</div>';
+      refreshIcons(bodyEl);
+    } catch (err) {
+      bodyEl.innerHTML = global.JanNidhiToast.alert(err.message || "Failed to load document evidence.", "danger");
+      refreshIcons(bodyEl);
+    }
+  }
+
   global.JanNidhiUI = {
     BRAND_SVG: BRAND_SVG,
     renderSidebar: renderSidebar,
@@ -499,5 +564,6 @@
     skeletonKpis: skeletonKpis,
     skeletonTable: skeletonTable,
     refreshIcons: refreshIcons,
+    openDocumentModal: openDocumentModal,
   };
 })(window);

@@ -812,9 +812,16 @@
             '</tbody></table></div></div>';
         } else if (activeTab === "documents") {
           var docs = await api.apiFetch("/documents");
-          panel.innerHTML = '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Created</th></tr></thead><tbody>' +
-            docs.map(function (d) { return '<tr><td style="font-weight:600;">' + esc(d.title) + '</td><td>' + ui.badge(d.document_type || "Report", "navy") + '</td><td>' + esc(cfg.formatDate(d.created_at)) + '</td></tr>'; }).join("") +
+          panel.innerHTML = '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+            docs.map(function (d) {
+              return '<tr><td style="font-weight:600;">' + esc(d.title) + '</td><td>' + ui.badge(cfg.formatStatusLabel(d.document_type || "Report"), "navy") + '</td><td>' + ui.badge(cfg.formatStatusLabel(d.verification_status || "verified"), cfg.statusVariant(d.verification_status || "verified")) + '</td><td><button type="button" class="btn btn-sm btn-outline" data-admin-view-doc="' + esc(d.id) + '">View Evidence</button></td></tr>';
+            }).join("") +
             '</tbody></table></div></div>';
+          panel.querySelectorAll("[data-admin-view-doc]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              ui.openDocumentModal(btn.getAttribute("data-admin-view-doc"));
+            });
+          });
         } else if (activeTab === "quality") {
           var qrs = await api.apiFetch("/admin/quality-reports");
           panel.innerHTML = '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Category</th><th>Entity</th><th>Severity</th><th>Summary</th><th>Status</th></tr></thead><tbody>' +

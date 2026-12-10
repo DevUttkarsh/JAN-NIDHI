@@ -330,17 +330,27 @@
       '<div class="container section-pad" id="proj-detail-body">' + ui.skeletonKpis(4) + '</div>';
     try {
       var p = await api.apiFetch("/projects/" + encodeURIComponent(id));
-      var pct = p.official_physical_progress_pct != null ? Number(p.official_physical_progress_pct) : 0;
+      var fin = p.financials || {};
+      var geo = p.geography || {};
+      var prog = p.physical_progress || {};
+      var pct = prog.official_physical_progress_pct != null ? Number(prog.official_physical_progress_pct) : (p.official_physical_progress_pct != null ? Number(p.official_physical_progress_pct) : 0);
+      var stateName = geo.state || p.state_name || "";
+      var deptName = (p.department && p.department.name) || p.department_name || "";
+      var contractorNames = (p.contractors && p.contractors.length)
+        ? p.contractors.map(function (c) { return c.name; }).filter(Boolean).join(", ")
+        : (p.contractor_name || "Public Agency");
+      var docs = Array.isArray(p.documents) ? p.documents : [];
+
       root.innerHTML = ui.pageHeader({
         badge: p.project_code || "Project",
         title: p.name || "Project Detail",
-        subtitle: (p.state_name || "") + (p.department_name ? " · " + p.department_name : ""),
+        subtitle: stateName + (deptName ? " · " + deptName : ""),
         actions: '<a href="#/projects" class="btn btn-outline btn-sm"><i data-lucide="arrow-left" style="width:14px;height:14px;"></i> Back to Projects</a>',
       }) + '<div class="container section-pad stack">' +
         '<div class="grid grid-4">' +
-          ui.kpiCard({ label: "Sanctioned", value: cfg.formatINR(p.sanctioned_amount), icon: "landmark" }) +
-          ui.kpiCard({ label: "Released", value: cfg.formatINR(p.released_amount), icon: "banknote" }) +
-          ui.kpiCard({ label: "Recorded Expenditure", value: cfg.formatINR(p.recorded_expenditure), icon: "check-circle-2", variant: "green" }) +
+          ui.kpiCard({ label: "Sanctioned", value: cfg.formatINR(fin.sanctioned ?? p.sanctioned_amount), icon: "landmark" }) +
+          ui.kpiCard({ label: "Released", value: cfg.formatINR(fin.released ?? p.released_amount), icon: "banknote" }) +
+          ui.kpiCard({ label: "Recorded Expenditure", value: cfg.formatINR(fin.recorded_expenditure ?? p.recorded_expenditure), icon: "check-circle-2", variant: "green" }) +
           ui.kpiCard({ label: "Physical Progress", value: pct + "%", icon: "activity", variant: "saffron" }) +
         '</div>' +
         '<div class="card">' +
@@ -350,13 +360,32 @@
             '<div><div class="field-label">Physical Completion</div>' + ui.progressBar(pct) + '</div>' +
             '<div class="meta-grid">' +
               '<div class="meta-item"><div class="meta-label">Project Code</div><div class="meta-value mono">' + esc(p.project_code || "—") + '</div></div>' +
-              '<div class="meta-item"><div class="meta-label">State / UT</div><div class="meta-value">' + esc(p.state_name || "—") + '</div></div>' +
-              '<div class="meta-item"><div class="meta-label">Department</div><div class="meta-value">' + esc(p.department_name || "—") + '</div></div>' +
-              '<div class="meta-item"><div class="meta-label">Executing Contractor</div><div class="meta-value">' + esc(p.contractor_name || "Public Agency") + '</div></div>' +
+              '<div class="meta-item"><div class="meta-label">State / UT</div><div class="meta-value">' + esc(stateName || "—") + '</div></div>' +
+              '<div class="meta-item"><div class="meta-label">Department</div><div class="meta-value">' + esc(deptName || "—") + '</div></div>' +
+              '<div class="meta-item"><div class="meta-label">Executing Contractor</div><div class="meta-value">' + esc(contractorNames) + '</div></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
+        '<div class="card">' +
+          '<div class="card-header flex-between"><h3 class="card-title">Supporting Documents &amp; Evidence (' + docs.length + ')</h3></div>' +
+          '<div class="card-body">' +
+            (docs.length === 0
+              ? ui.emptyState({ icon: "file-text", title: "No supporting documents yet", message: "No official documents or utilization certificates have been linked to this project." })
+              : '<div class="grid grid-2">' + docs.map(function (d) {
+                  return '<div class="card" style="box-shadow:none;">' +
+                    '<div class="card-header"><div class="flex-between">' + ui.badge(cfg.formatStatusLabel(d.document_type || "report"), "navy") + ui.badge(cfg.formatStatusLabel(d.verification_status || "verified"), cfg.statusVariant(d.verification_status || "verified")) + '</div><h4 class="card-title mt-2">' + esc(d.title) + '</h4></div>' +
+                    '<div class="card-body"><p class="card-desc" style="margin:0;">' + esc(d.extracted_text || "Official project evidence record.") + '</p>' +
+                    '<button type="button" class="btn btn-sm btn-primary mt-4" data-view-doc="' + esc(d.id) + '"><i data-lucide="file-search" style="width:13px;height:13px;"></i> View Evidence</button></div>' +
+                  '</div>';
+                }).join("") + '</div>') +
+          '</div>' +
+        '</div>' +
       '</div>';
+      root.querySelectorAll("[data-view-doc]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          ui.openDocumentModal(btn.getAttribute("data-view-doc"));
+        });
+      });
       ui.refreshIcons(root);
     } catch (err) {
       document.getElementById("proj-detail-body").innerHTML = toast.alert(err.message, "danger");
@@ -546,19 +575,28 @@
         searchId: "docs-search",
         onChange: function (f) {
           var filtered = list.filter(function (d) {
-            return !f.query || ((d.title || "") + " " + (d.document_type || "") + " " + (d.description || "")).toLowerCase().indexOf(f.query) !== -1;
+            return !f.query || ((d.title || "") + " " + (d.document_type || "") + " " + (d.extracted_text || d.description || "") + " " + (d.project_name || "") + " " + (d.state_name || "")).toLowerCase().indexOf(f.query) !== -1;
           });
           var grid = document.getElementById("docs-grid");
           grid.innerHTML = filtered.length === 0
             ? ui.emptyState({ icon: "file-text", title: "No documents found", message: "Try clearing your search." })
             : '<div class="grid grid-3">' +
               filtered.map(function (d) {
+                var summary = d.extracted_text || d.description || "Official transparency document.";
                 return '<div class="card card-hover">' +
-                  '<div class="card-header"><div class="flex-between"><span class="badge badge-navy">' + esc(d.document_type || "Report") + '</span><span class="kpi-icon-badge" style="width:28px;height:28px;"><i data-lucide="file-text" style="width:14px;height:14px;"></i></span></div><h3 class="card-title mt-2">' + esc(d.title) + '</h3></div>' +
-                  '<div class="card-body"><p class="card-desc" style="margin:0;">' + esc(d.description || "Official transparency document.") + '</p>' + (d.file_url ? '<a href="' + esc(d.file_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline mt-4"><i data-lucide="external-link" style="width:13px;height:13px;"></i> Open Document</a>' : '') + '</div>' +
+                  '<div class="card-header"><div class="flex-between"><span class="badge badge-navy">' + esc(cfg.formatStatusLabel(d.document_type || "Report")) + '</span>' + ui.badge(cfg.formatStatusLabel(d.verification_status || "verified"), cfg.statusVariant(d.verification_status || "verified")) + '</div><h3 class="card-title mt-2">' + esc(d.title) + '</h3>' + (d.project_name ? '<p class="text-xs text-muted mt-1" style="margin:4px 0 0;">' + esc(d.project_name) + '</p>' : '') + '</div>' +
+                  '<div class="card-body"><p class="card-desc" style="margin:0;">' + esc(summary) + '</p>' +
+                  '<div class="flex-row mt-4" style="gap:8px;flex-wrap:wrap;">' +
+                    '<button type="button" class="btn btn-sm btn-primary" data-view-doc="' + esc(d.id) + '"><i data-lucide="file-search" style="width:13px;height:13px;"></i> View Evidence</button>' +
+                  '</div></div>' +
                 '</div>';
               }).join("") +
               '</div>';
+          grid.querySelectorAll("[data-view-doc]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              ui.openDocumentModal(btn.getAttribute("data-view-doc"));
+            });
+          });
           ui.refreshIcons(grid);
         },
       });
