@@ -30,9 +30,44 @@ docker compose up --build
 
 ## Local Run Without Docker
 ```bash
+# 1. Create and activate a virtual environment
+python -m venv backend/.venv
+# Windows PowerShell:
+.\backend\.venv\Scripts\Activate.ps1
+# Linux/macOS:
+# source backend/.venv/bin/activate
+
+# 2. Install dependencies
 pip install -r requirements.txt
+
+# 3. Configure environment variables (optional — defaults to local SQLite ./jannidhi_dev.db)
+cp .env.example .env
+# For local SQLite without PostgreSQL, set:
+# DATABASE_URL=sqlite:///./jannidhi_dev.db
+
+# 4. Start the unified FastAPI + Frontend server
 python main.py
 ```
+- **Web App:** `http://localhost:8000`
+- **API Docs (Swagger):** `http://localhost:8000/api/v1/docs`
+- **Health Check:** `http://localhost:8000/api/v1/health`
+
+## Brevo Email OTP Setup
+1. Create an API key in **Brevo Dashboard → SMTP & API → API Keys**.
+2. Add and verify your sender email in **Brevo Dashboard → Senders, Domains & Dedicated IPs → Senders**.
+3. Set in `.env` (or Render Environment Variables):
+   ```env
+   BREVO_API_KEY=your_brevo_v3_api_key
+   BREVO_SENDER_NAME=JAN NIDHI
+   BREVO_SENDER_EMAIL=your_verified_sender@example.com
+   OTP_ALLOW_PREVIEW_FALLBACK=false
+   ```
+4. **Important for Cloud Hosting (Render):** If **Authorized IPs** (`https://app.brevo.com/security/authorised_ips`) is enabled in Brevo, cloud servers with dynamic IPs will receive `401 Unauthorized`. Disable/deactivate Authorized IPs in Brevo before deploying to Render.
+
+## Evidence & Document Dossier
+- `GET /api/v1/documents` — List archived official documents, utilization certificates, and sanction orders.
+- `GET /api/v1/documents/{document_id}` — Fetch full evidence metadata and `extracted_text` for the in-app **Official Evidence Dossier** modal.
+- `GET /api/v1/documents/{document_id}/view` — Printable HTML **Official Evidence Dossier** view.
 
 ## Verification & Quality Checks
 ```bash
@@ -41,7 +76,8 @@ python -m pytest backend/tests
 ```
 
 ## Deployment on Render
-1. Push this repository to GitHub.
+1. Push this repository to GitHub (`.env` and local `.db` files are gitignored).
 2. In Render Dashboard, select **New → Blueprint** and connect the repository (`render.yaml` is included at the root).
-3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, and `jannidhi-backend`.
-4. Set secrets in Render (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `DATA_GOV_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`) and verify `/api/v1/health`.
+3. Render provisions `jannidhi-postgres`, `jannidhi-redis`, `jannidhi-backend`, and `jannidhi-frontend`.
+4. In `jannidhi-backend` → **Environment**, set secrets (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, and optionally `GROQ_API_KEY`, `NVIDIA_API_KEY`, `DATA_GOV_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`).
+5. Verify `https://<your-backend-url>/api/v1/health` returns `200 OK`. *(Note: Render Free Tier instances spin down after 15 minutes of inactivity, so the first request after sleep may take ~30–50 seconds.)*

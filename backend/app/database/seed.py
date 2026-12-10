@@ -817,6 +817,22 @@ def seed_all(db: Session) -> None:
         ("JN-OD-2025-003", "OD", "Ganjam", "Berhampur Rushikulya Rural Water & Sanitation Cluster", "DDWS", "SBM-G", "EGRAMSWARAJ", 19.3220, 84.8050, "in_progress", 76.0, 64.0, 0),
         ("JN-BR-2025-003", "BR", "Muzaffarpur", "Muzaffarpur Sikandarpur Smart Lake & Rural Housing Link", "MORD", "PMAY-G", "DATA_GOV_IN", 26.1260, 85.3790, "in_progress", 61.0, 72.0, 2),
         ("JN-AS-2025-002", "AS", "Dibrugarh", "Dibrugarh Brahmaputra Embankment & Rural Connectivity", "MORD", "PMGSY-III", "EGRAMSWARAJ", 27.4810, 94.9040, "in_progress", 63.0, 86.0, 9),
+        # Additional 2025-26 expansion projects & evidence records
+        ("JN-UP-2025-005", "UP", "Agra", "Agra Taj Trapezium Solar Microgrid & Clean Drinking Water", "DDWS", "JJM-IN", "DATA_GOV_IN", 27.1767, 78.0081, "in_progress", 74.5, 114.0, 5),
+        ("JN-UP-2025-006", "UP", "Gorakhpur", "Gorakhpur AIIMS-Corridor Arterial Drain & Road Widening", "UP-PWD", "BMP-MORTH", "PAIMANA", 26.7606, 83.3732, "in_progress", 66.0, 158.0, 5),
+        ("JN-MH-2025-005", "MH", "Nagpur", "Nagpur MIHAN Water Recycling & Zero-Liquid-Discharge Plant", "MH-UDD", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 21.0640, 79.0480, "completed", 100.0, 136.0, 1),
+        ("JN-MH-2025-006", "MH", "Pune", "Pune Mula-Mutha Riverfront Floodwall & Interceptor Trunk", "MH-UDD", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 18.5204, 73.8567, "in_progress", 69.0, 224.0, 1),
+        ("JN-BR-2025-004", "BR", "Patna", "Patna Danapur-Bihta Rural Cluster Health & School Upgrade", "MOE", "PM-SHRI", "DATA_GOV_IN", 25.5880, 84.9910, "in_progress", 71.5, 64.0, 2),
+        ("JN-BR-2025-005", "BR", "Bhagalpur", "Bhagalpur Ganga Ghat Protection & Rural Tap Water Grid", "DDWS", "JJM-IN", "EGRAMSWARAJ", 25.2425, 86.9842, "in_progress", 68.0, 89.0, 2),
+        ("JN-GJ-2025-003", "GJ", "Vadodara", "Vadodara Vishwamitri Flood-Channel & Smart Mobility", "MOHUA", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 22.3072, 73.1812, "in_progress", 63.5, 172.0, 7),
+        ("JN-GJ-2025-004", "GJ", "Rajkot", "Rajkot Aji Basin Tertiary Water Treatment & Feeder Mains", "GJ-WRD", "AMRUT-2", "DATA_GOV_IN", 22.3039, 70.8022, "completed", 100.0, 121.0, 7),
+        ("JN-RJ-2025-003", "RJ", "Jodhpur", "Jodhpur Kaylana Canal Desilting & Rural Pipe Extension", "RJ-PHED", "JJM-IN", "EGRAMSWARAJ", 26.2880, 72.9740, "in_progress", 70.5, 95.0, 8),
+        ("JN-KA-2025-003", "KA", "Dharwad", "Hubballi-Dharwad 24x7 Pressurized Water & Smart Roads", "KA-PWD", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 15.3647, 75.1240, "in_progress", 73.0, 148.0, 3),
+        ("JN-TN-2025-004", "TN", "Tiruchirappalli", "Trichy Cauvery Flood-Resilient Intake & Urban Sewerage", "TN-MAWS", "AMRUT-2", "MUNICIPAL_OPEN_DATA", 10.7905, 78.7047, "in_progress", 65.5, 129.0, 6),
+        ("JN-WB-2025-003", "WB", "Darjeeling", "Siliguri Mahananda Embankment & Hill-Foothill Road Link", "WB-PWRD", "PMGSY-III", "PAIMANA", 26.7271, 88.3953, "in_progress", 58.0, 112.0, 0),
+        ("JN-MP-2025-003", "MP", "Jabalpur", "Jabalpur Narmada Catchment Sewerage & Smart Street Grid", "MP-UADD", "SMART-CITY", "MUNICIPAL_OPEN_DATA", 23.1815, 79.9864, "in_progress", 67.5, 106.0, 8),
+        ("JN-OD-2025-004", "OD", "Puri", "Puri Coastal Cyclone-Resilient Power & Storm Drainage", "MOHUA", "AMRUT-2", "DATA_GOV_IN", 19.8135, 85.8312, "in_progress", 74.0, 138.0, 0),
+        ("JN-JH-2025-002", "JH", "East Singhbhum", "East Singhbhum Rural Panchayat Water & PM SHRI Schools", "MOE", "PM-SHRI", "EGRAMSWARAJ", 22.8046, 86.2029, "in_progress", 69.5, 78.0, 2),
     ]
 
     for code, st, dist, title, dept, scheme, src_key, lat, lon, status, phys, cr_base, ctr_idx in regional_templates:

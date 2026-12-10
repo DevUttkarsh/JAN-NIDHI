@@ -514,7 +514,8 @@
 
     var bodyEl = document.getElementById("doc-modal-body");
     try {
-      var doc = await global.JanNidhiAPI.apiFetch("/documents/" + encodeURIComponent(docId));
+      var cfg = global.JanNidhiConfig;
+      var doc = await global.JanNidhiApi.apiFetch("/documents/" + encodeURIComponent(docId));
       var viewUrl = cfg.getApiBaseUrl() + "/documents/" + encodeURIComponent(docId) + "/view";
       var docTypeLabel = cfg.formatStatusLabel(doc.document_type || "report");
       var verLabel = cfg.formatStatusLabel(doc.verification_status || "unverified");
