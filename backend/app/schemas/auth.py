@@ -105,9 +105,34 @@ class PasswordResetPayload(BaseModel):
     new_password: str = Field(min_length=8)
 
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=180)
+    phone_number: str | None = Field(default=None, max_length=32)
+    photo_data: str | None = Field(default=None, max_length=250000)
+    state_name: str | None = Field(default=None, max_length=120)
+    district_name: str | None = Field(default=None, max_length=120)
+    block_name: str | None = Field(default=None, max_length=120)
+    city_municipality: str | None = Field(default=None, max_length=160)
+    village_panchayat: str | None = Field(default=None, max_length=160)
+    ward_number: str | None = Field(default=None, max_length=40)
+    preferred_language: str | None = Field(default=None, max_length=32)
+
+
 class UserSummarySchema(ORMBaseSchema):
     id: UUID
     email: EmailStr | None = None
+    phone_number: str | None = None
     full_name: str
+    dob: str | None = None
+    aadhaar_number: str | None = None
+    photo_data: str | None = None
+    state_name: str | None = None
+    district_name: str | None = None
+    block_name: str | None = None
+    city_municipality: str | None = None
+    village_panchayat: str | None = None
+    ward_number: str | None = None
+    preferred_language: str = "English"
     role: str
     is_active: bool
+    created_at: str | None = None

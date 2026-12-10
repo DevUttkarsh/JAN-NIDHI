@@ -54,6 +54,13 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
     aadhaar_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
     photo_data: Mapped[str | None] = mapped_column(Text, nullable=True)
+    state_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    district_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    block_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    city_municipality: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    village_panchayat: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    ward_number: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    preferred_language: Mapped[str] = mapped_column(String(32), default="English", nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False, index=True

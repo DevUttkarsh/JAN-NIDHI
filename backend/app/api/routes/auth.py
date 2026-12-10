@@ -26,6 +26,7 @@ from app.schemas.auth import (
     OtpRequestResponse,
     OtpVerifyPayload,
     PasswordResetPayload,
+    ProfileUpdateRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
@@ -341,12 +342,64 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     return _token_response(user)
 
 
+def _serialize_user_summary(user: User) -> UserSummarySchema:
+    return UserSummarySchema(
+        id=user.id,
+        email=user.email,
+        phone_number=user.phone_number,
+        full_name=user.full_name,
+        dob=user.dob,
+        aadhaar_number=user.aadhaar_number,
+        photo_data=user.photo_data,
+        state_name=user.state_name,
+        district_name=user.district_name,
+        block_name=user.block_name,
+        city_municipality=user.city_municipality,
+        village_panchayat=user.village_panchayat,
+        ward_number=user.ward_number,
+        preferred_language=user.preferred_language or "English",
+        role=user.role.code,
+        is_active=user.is_active,
+        created_at=user.created_at.isoformat() if user.created_at else None,
+    )
+
+
 @router.get("/me", response_model=UserSummarySchema)
 def get_me(current_user: User = Depends(get_current_user)):
-    return UserSummarySchema(
-        id=current_user.id,
-        email=current_user.email,
-        full_name=current_user.full_name,
-        role=current_user.role.code,
-        is_active=current_user.is_active,
-    )
+    return _serialize_user_summary(current_user)
+
+
+@router.patch("/me", response_model=UserSummarySchema)
+def update_me(
+    payload: ProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+    if payload.phone_number is not None:
+        phone_clean = payload.phone_number.strip() or None
+        if phone_clean and phone_clean != current_user.phone_number:
+            dup = db.scalar(select(User).where(User.phone_number == phone_clean, User.id != current_user.id))
+            if dup:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Mobile number is already registered")
+        current_user.phone_number = phone_clean
+    if payload.photo_data is not None:
+        current_user.photo_data = payload.photo_data.strip() or None
+    for attr in (
+        "state_name",
+        "district_name",
+        "block_name",
+        "city_municipality",
+        "village_panchayat",
+        "ward_number",
+    ):
+        val = getattr(payload, attr)
+        if val is not None:
+            setattr(current_user, attr, val.strip() or None)
+    if payload.preferred_language is not None and payload.preferred_language.strip():
+        current_user.preferred_language = payload.preferred_language.strip()
+
+    db.commit()
+    db.refresh(current_user)
+    return _serialize_user_summary(current_user)

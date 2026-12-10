@@ -46,6 +46,7 @@
     if (path.indexOf("/schemes/") === 0) return "Scheme Detail";
     if (path.indexOf("/projects/") === 0) return "Project Dossier";
     if (path === "/admin") return "Admin Control Desk";
+    if (path === "/profile") return "My Profile";
     if (path === "/privacy") return "Privacy Policy";
     if (path === "/terms") return "Terms & Conditions";
     for (var g = 0; g < SIDEBAR_GROUPS.length; g++) {
@@ -107,13 +108,13 @@
           '<span class="live-pill" id="live-sync-pill"><span class="live-dot"></span><span>Live Sync</span></span>' +
         '</div>' +
         (hasToken && user
-          ? '<div class="sidebar-user-card">' +
+          ? '<a href="#/profile" class="sidebar-user-card" style="text-decoration:none;color:inherit;" title="My Profile & Account">' +
               '<div style="min-width:0;">' +
                 '<div style="font-size:12.5px;font-weight:700;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(user.full_name) + '</div>' +
-                '<div style="font-size:11px;color:var(--text-muted);">' + esc(global.JanNidhiConfig.formatStatusLabel(user.role || "citizen")) + '</div>' +
+                '<div style="font-size:11px;color:var(--text-muted);">My Account · ' + esc(global.JanNidhiConfig.formatStatusLabel(user.role || "citizen")) + '</div>' +
               '</div>' +
-              '<button type="button" id="sb-logout-btn" class="icon-btn" style="width:30px;height:30px;" title="Sign Out" aria-label="Sign Out"><i data-lucide="log-out" style="width:14px;height:14px;"></i></button>' +
-            '</div>'
+              '<span class="icon-btn" style="width:30px;height:30px;"><i data-lucide="user-cog" style="width:14px;height:14px;"></i></span>' +
+            '</a>'
           : '<div class="grid grid-2" style="gap:8px;">' +
               '<a href="#/login" class="btn btn-outline btn-sm">Sign In</a>' +
               '<a href="#/signup" class="btn btn-primary btn-sm">Sign Up</a>' +
@@ -179,7 +180,21 @@
           '</div>' +
         '</div>' +
         (hasToken && user
-          ? '<button type="button" id="hdr-logout-btn" class="btn btn-outline btn-sm"><i data-lucide="log-out" style="width:14px;height:14px;"></i> Sign Out</button>'
+          ? '<div class="dropdown" id="account-dropdown">' +
+              '<button type="button" class="btn btn-outline btn-sm" id="account-toggle-btn" aria-label="My Account">' +
+                '<i data-lucide="user-circle-2" style="width:15px;height:15px;"></i>' +
+                '<span>My Account</span>' +
+                '<i data-lucide="chevron-down" style="width:12px;height:12px;"></i>' +
+              '</button>' +
+              '<div class="dropdown-menu" style="min-width:210px;">' +
+                '<div style="padding:8px 12px;border-bottom:1px solid var(--border-color);">' +
+                  '<div style="font-size:12.5px;font-weight:700;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(user.full_name) + '</div>' +
+                  '<div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(user.email || "") + '</div>' +
+                '</div>' +
+                '<a href="#/profile" class="dropdown-item"><i data-lucide="user" style="width:14px;height:14px;"></i><span>My Profile &amp; Info</span></a>' +
+                '<button type="button" class="dropdown-item" id="hdr-logout-btn" style="color:var(--text-danger);"><i data-lucide="log-out" style="width:14px;height:14px;"></i><span>Sign Out</span></button>' +
+              '</div>' +
+            '</div>'
           : '<a href="#/login" class="btn btn-primary btn-sm">Sign In</a>') +
       '</div>';
 
@@ -215,6 +230,15 @@
           themeDrop.classList.remove("open");
           renderHeader(currentPath);
         });
+      });
+    }
+
+    var accDrop = document.getElementById("account-dropdown");
+    var accBtn = document.getElementById("account-toggle-btn");
+    if (accBtn && accDrop) {
+      accBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        accDrop.classList.toggle("open");
       });
     }
 

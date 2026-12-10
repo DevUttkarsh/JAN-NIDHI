@@ -962,9 +962,195 @@
     loadTab();
   }
 
+  async function renderProfile(root) {
+    if (!api.getStoredToken()) {
+      root.innerHTML = "";
+      global.location.hash = "#/login";
+      return;
+    }
+
+    root.innerHTML = ui.pageHeader({
+      badge: "My Account",
+      title: "My Profile & Personal Information",
+      subtitle: "Manage your personal details, local jurisdiction, preferred language, and session.",
+      actions: '<button type="button" id="prof-signout-btn" class="btn btn-outline btn-sm" style="color:var(--text-danger);border-color:var(--text-danger);"><i data-lucide="log-out" style="width:14px;height:14px;"></i> Sign Out</button>',
+    }) + '<div class="container section-pad" id="profile-body">' + ui.skeletonKpis(4) + '</div>';
+    ui.refreshIcons(root);
+
+    document.getElementById("prof-signout-btn").addEventListener("click", function () {
+      api.clearStoredAuth();
+      toast.show("Signed out", "Your session has been cleared.", "info");
+      global.location.hash = "#/login";
+    });
+
+    var body = document.getElementById("profile-body");
+    try {
+      var me = await api.apiFetch("/auth/me");
+      var editing = false;
+      var pendingPhoto = me.photo_data || null;
+
+      function renderView() {
+        var avatarHtml = (pendingPhoto || me.photo_data)
+          ? '<img id="prof-avatar-img" src="' + esc(pendingPhoto || me.photo_data) + '" alt="' + esc(me.full_name) + '" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--border-strong);" />'
+          : '<div id="prof-avatar-fallback" style="width:84px;height:84px;border-radius:50%;background:var(--bg-subtle);border:2px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:var(--text-accent);">' + esc((me.full_name || "U").charAt(0).toUpperCase()) + '</div>';
+
+        if (!editing) {
+          body.innerHTML =
+            '<div class="card" style="max-width:860px;margin:0 auto;">' +
+              '<div class="card-header flex-between" style="flex-wrap:wrap;gap:16px;">' +
+                '<div class="flex-row" style="gap:16px;align-items:center;">' +
+                  avatarHtml +
+                  '<div>' +
+                    '<h2 style="margin:0;font-size:20px;">' + esc(me.full_name) + '</h2>' +
+                    '<p class="text-muted" style="margin:4px 0 0;font-size:13px;">' + esc(me.email || "—") + ' · ' + esc(cfg.formatStatusLabel(me.role)) + '</p>' +
+                  '</div>' +
+                '</div>' +
+                '<button type="button" id="prof-edit-btn" class="btn btn-primary btn-sm"><i data-lucide="pencil" style="width:14px;height:14px;"></i> Edit Profile</button>' +
+              '</div>' +
+              '<div class="card-body">' +
+                '<div class="meta-grid">' +
+                  '<div class="meta-item"><div class="meta-label">Full Name</div><div class="meta-value">' + esc(me.full_name || "—") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Email Address</div><div class="meta-value">' + esc(me.email || "—") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Mobile Number</div><div class="meta-value mono">' + esc(me.phone_number || "Not added") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Preferred Language</div><div class="meta-value">' + esc(me.preferred_language || "English") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">State</div><div class="meta-value">' + esc(me.state_name || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">District</div><div class="meta-value">' + esc(me.district_name || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Block</div><div class="meta-value">' + esc(me.block_name || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">City / Municipality</div><div class="meta-value">' + esc(me.city_municipality || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Village / Panchayat</div><div class="meta-value">' + esc(me.village_panchayat || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Ward Number</div><div class="meta-value mono">' + esc(me.ward_number || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Date of Birth</div><div class="meta-value mono">' + esc(me.dob || "Not specified") + '</div></div>' +
+                  '<div class="meta-item"><div class="meta-label">Account Creation Date</div><div class="meta-value">' + esc(me.created_at ? cfg.formatDateTime(me.created_at) : "—") + '</div></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          ui.refreshIcons(body);
+          document.getElementById("prof-edit-btn").addEventListener("click", function () {
+            editing = true;
+            pendingPhoto = me.photo_data || null;
+            renderView();
+          });
+          return;
+        }
+
+        body.innerHTML =
+          '<form id="prof-edit-form" class="card" style="max-width:860px;margin:0 auto;">' +
+            '<div class="card-header flex-between">' +
+              '<h3 class="card-title" style="margin:0;">Edit Profile &amp; Jurisdiction</h3>' +
+              '<button type="button" id="prof-cancel-btn" class="btn btn-outline btn-sm">Cancel</button>' +
+            '</div>' +
+            '<div class="card-body stack">' +
+              '<div class="flex-row" style="gap:16px;align-items:center;flex-wrap:wrap;">' +
+                avatarHtml +
+                '<div>' +
+                  '<label class="field-label" for="prof-photo">Profile Picture</label>' +
+                  '<input id="prof-photo" type="file" accept="image/*" class="input" style="padding:7px 10px;" />' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-2" style="gap:12px;">' +
+                '<div><label class="field-label" for="prof-name">Full Name *</label><input id="prof-name" class="input" required value="' + esc(me.full_name || "") + '" /></div>' +
+                '<div><label class="field-label" for="prof-email">Email Address</label><input id="prof-email" class="input" disabled value="' + esc(me.email || "") + '" /></div>' +
+                '<div><label class="field-label" for="prof-phone">Mobile Number</label><input id="prof-phone" class="input mono" value="' + esc(me.phone_number || "") + '" placeholder="+91 9876543210" /></div>' +
+                '<div><label class="field-label" for="prof-lang">Preferred Language</label><select id="prof-lang" class="select">' +
+                  ["English", "Hindi", "Bengali", "Marathi", "Tamil", "Telugu", "Gujarati", "Kannada", "Malayalam", "Odia", "Punjabi"].map(function (lang) {
+                    return '<option value="' + lang + '"' + ((me.preferred_language || "English") === lang ? " selected" : "") + '>' + lang + '</option>';
+                  }).join("") +
+                '</select></div>' +
+                '<div><label class="field-label" for="prof-state">State</label><input id="prof-state" class="input" value="' + esc(me.state_name || "") + '" placeholder="e.g. Maharashtra" /></div>' +
+                '<div><label class="field-label" for="prof-district">District</label><input id="prof-district" class="input" value="' + esc(me.district_name || "") + '" placeholder="e.g. Pune" /></div>' +
+                '<div><label class="field-label" for="prof-block">Block</label><input id="prof-block" class="input" value="' + esc(me.block_name || "") + '" placeholder="e.g. Haveli" /></div>' +
+                '<div><label class="field-label" for="prof-city">City / Municipality</label><input id="prof-city" class="input" value="' + esc(me.city_municipality || "") + '" placeholder="e.g. Pune Municipal Corporation" /></div>' +
+                '<div><label class="field-label" for="prof-village">Village / Panchayat</label><input id="prof-village" class="input" value="' + esc(me.village_panchayat || "") + '" placeholder="e.g. Wagholi Gram Panchayat" /></div>' +
+                '<div><label class="field-label" for="prof-ward">Ward Number</label><input id="prof-ward" class="input mono" value="' + esc(me.ward_number || "") + '" placeholder="e.g. Ward 14" /></div>' +
+              '</div>' +
+              '<div class="flex-row" style="gap:10px;justify-content:flex-end;">' +
+                '<button type="submit" id="prof-save-btn" class="btn btn-primary">Save Changes</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>';
+        ui.refreshIcons(body);
+
+        document.getElementById("prof-cancel-btn").addEventListener("click", function () {
+          editing = false;
+          pendingPhoto = me.photo_data || null;
+          renderView();
+        });
+
+        var photoInput = document.getElementById("prof-photo");
+        photoInput.addEventListener("change", function () {
+          var file = photoInput.files && photoInput.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            var img = new Image();
+            img.onload = function () {
+              var maxDim = 200;
+              var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+              var canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+              pendingPhoto = canvas.toDataURL("image/jpeg", 0.8);
+              var existingImg = document.getElementById("prof-avatar-img");
+              var fallback = document.getElementById("prof-avatar-fallback");
+              if (existingImg) {
+                existingImg.src = pendingPhoto;
+              } else if (fallback) {
+                fallback.outerHTML = '<img id="prof-avatar-img" src="' + esc(pendingPhoto) + '" alt="Profile" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--border-strong);" />';
+              }
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById("prof-edit-form").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          var saveBtn = document.getElementById("prof-save-btn");
+          setButtonLoading(saveBtn, true, "Saving...", "Save Changes");
+          try {
+            me = await api.apiFetch("/auth/me", {
+              method: "PATCH",
+              body: JSON.stringify({
+                full_name: document.getElementById("prof-name").value.trim(),
+                phone_number: document.getElementById("prof-phone").value.trim(),
+                photo_data: pendingPhoto,
+                state_name: document.getElementById("prof-state").value.trim(),
+                district_name: document.getElementById("prof-district").value.trim(),
+                block_name: document.getElementById("prof-block").value.trim(),
+                city_municipality: document.getElementById("prof-city").value.trim(),
+                village_panchayat: document.getElementById("prof-village").value.trim(),
+                ward_number: document.getElementById("prof-ward").value.trim(),
+                preferred_language: document.getElementById("prof-lang").value,
+              }),
+            });
+            try {
+              var stored = api.getStoredUser() || {};
+              stored.full_name = me.full_name;
+              localStorage.setItem("jan_nidhi_user", JSON.stringify(stored));
+              global.dispatchEvent(new CustomEvent("jannidhi:authchange"));
+            } catch (err2) {}
+            editing = false;
+            toast.show("Profile Updated", "Your personal information has been saved.", "success");
+            renderView();
+          } catch (err) {
+            toast.show("Update Failed", err.message, "danger");
+            setButtonLoading(saveBtn, false, "Saving...", "Save Changes");
+          }
+        });
+      }
+
+      renderView();
+    } catch (err) {
+      body.innerHTML = toast.alert(err.message || "Unable to load profile.", "danger");
+      ui.refreshIcons(body);
+    }
+  }
+
   global.JanNidhiPagesAuthAdmin = {
     login: renderLogin,
     signup: renderSignup,
+    profile: renderProfile,
     admin: renderAdmin,
     privacy: renderPrivacy,
     terms: renderTerms,

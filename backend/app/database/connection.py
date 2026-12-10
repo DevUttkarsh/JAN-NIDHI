@@ -84,6 +84,20 @@ def ensure_runtime_auth_schema() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN aadhaar_number VARCHAR(20)"))
             if "photo_data" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN photo_data TEXT"))
+            if "state_name" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN state_name VARCHAR(120)"))
+            if "district_name" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN district_name VARCHAR(120)"))
+            if "block_name" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN block_name VARCHAR(120)"))
+            if "city_municipality" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN city_municipality VARCHAR(160)"))
+            if "village_panchayat" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN village_panchayat VARCHAR(160)"))
+            if "ward_number" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN ward_number VARCHAR(40)"))
+            if "preferred_language" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN preferred_language VARCHAR(32) NOT NULL DEFAULT 'English'"))
             if dialect == "postgresql":
                 conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
 

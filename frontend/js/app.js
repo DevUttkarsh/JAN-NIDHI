@@ -57,6 +57,7 @@
 
     if (path === "/login") return authAdmin.login(root);
     if (path === "/signup") return authAdmin.signup(root);
+    if (path === "/profile") return authAdmin.profile(root);
     if (path === "/admin") {
       var token = global.JanNidhiApi.getStoredToken();
       var currentUser = global.JanNidhiApi.getStoredUser();
