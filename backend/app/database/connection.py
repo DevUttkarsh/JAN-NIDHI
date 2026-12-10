@@ -98,6 +98,8 @@ def ensure_runtime_auth_schema() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN ward_number VARCHAR(40)"))
             if "preferred_language" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN preferred_language VARCHAR(32) NOT NULL DEFAULT 'English'"))
+            if "must_change_password" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
             if dialect == "postgresql":
                 conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
 

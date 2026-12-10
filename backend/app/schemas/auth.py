@@ -93,6 +93,7 @@ class TokenResponse(BaseModel):
     user_id: UUID
     email: EmailStr | None = None
     full_name: str
+    must_change_password: bool = False
 
 
 class RefreshRequest(BaseModel):
@@ -102,6 +103,11 @@ class RefreshRequest(BaseModel):
 class PasswordResetPayload(BaseModel):
     email: EmailStr
     otp_code: str = Field(min_length=6, max_length=6, pattern="^\\d{6}$")
+    new_password: str = Field(min_length=8)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str | None = None
     new_password: str = Field(min_length=8)
 
 
@@ -135,4 +141,5 @@ class UserSummarySchema(ORMBaseSchema):
     preferred_language: str = "English"
     role: str
     is_active: bool
+    must_change_password: bool = False
     created_at: str | None = None

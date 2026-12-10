@@ -38,6 +38,7 @@
           role: payload.role,
           email: payload.email || null,
           full_name: payload.full_name,
+          must_change_password: !!payload.must_change_password,
         })
       );
       global.dispatchEvent(new CustomEvent("jannidhi:authchange"));

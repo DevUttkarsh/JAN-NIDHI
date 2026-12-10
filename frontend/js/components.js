@@ -47,6 +47,7 @@
     if (path.indexOf("/projects/") === 0) return "Project Dossier";
     if (path === "/admin") return "Admin Control Desk";
     if (path === "/profile") return "My Profile";
+    if (path === "/set-password") return "Set Password";
     if (path === "/privacy") return "Privacy Policy";
     if (path === "/terms") return "Terms & Conditions";
     for (var g = 0; g < SIDEBAR_GROUPS.length; g++) {

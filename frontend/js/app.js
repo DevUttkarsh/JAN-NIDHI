@@ -57,6 +57,15 @@
 
     if (path === "/login") return authAdmin.login(root);
     if (path === "/signup") return authAdmin.signup(root);
+    if (path === "/set-password") return authAdmin.setPassword(root);
+
+    var tok = global.JanNidhiApi.getStoredToken();
+    var usr = global.JanNidhiApi.getStoredUser();
+    if (tok && usr && usr.must_change_password) {
+      global.location.hash = "#/set-password";
+      return authAdmin.setPassword(root);
+    }
+
     if (path === "/profile") return authAdmin.profile(root);
     if (path === "/admin") {
       var token = global.JanNidhiApi.getStoredToken();

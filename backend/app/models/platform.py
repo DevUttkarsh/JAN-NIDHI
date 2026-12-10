@@ -61,6 +61,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     village_panchayat: Mapped[str | None] = mapped_column(String(160), nullable=True)
     ward_number: Mapped[str | None] = mapped_column(String(40), nullable=True)
     preferred_language: Mapped[str] = mapped_column(String(32), default="English", nullable=False)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False, index=True

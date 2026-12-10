@@ -205,6 +205,10 @@
   }
 
   function redirectAfterAuth(res) {
+    if (res && res.must_change_password) {
+      global.location.hash = "#/set-password";
+      return;
+    }
     global.location.hash = isAdminRole(res && res.role) ? "#/admin" : "#/dashboard";
   }
 
@@ -810,24 +814,49 @@
         } else if (activeTab === "users") {
           var usrs = await api.apiFetch("/users");
           panel.innerHTML =
-            '<div class="card"><div class="card-header"><h3 class="card-title">Create User</h3><p class="card-desc">Add a new citizen or operator account</p></div><div class="card-body"><form id="adm-new-user" class="grid grid-4" style="align-items:end;">' +
+            '<div class="card"><div class="card-header"><h3 class="card-title">Add New User or Admin</h3><p class="card-desc">A temporary password will be emailed automatically; the user must set a new password on first login.</p></div><div class="card-body"><form id="adm-new-user" class="grid grid-5" style="align-items:end;gap:10px;">' +
               '<div><label class="field-label" for="nu-name">Full Name</label><input id="nu-name" class="input" placeholder="Full Name" required /></div>' +
               '<div><label class="field-label" for="nu-email">Email</label><input id="nu-email" type="email" class="input" placeholder="Email" required /></div>' +
-              renderPasswordField({ id: "nu-pass", label: "Password", placeholder: "Minimum 8 chars", autocomplete: "new-password", minlength: 8 }) +
-              '<button type="submit" class="btn btn-primary">Create User</button>' +
+              '<div><label class="field-label" for="nu-role">Role</label><select id="nu-role" class="select">' +
+                '<option value="public_citizen">Public Citizen</option>' +
+                '<option value="data_reviewer">Data Reviewer</option>' +
+                '<option value="data_administrator">Data Administrator</option>' +
+                '<option value="super_administrator">Super Administrator</option>' +
+              '</select></div>' +
+              '<div><label class="field-label" for="nu-pass">Temp Password (optional)</label><input id="nu-pass" type="text" class="input" minlength="8" placeholder="Auto-generated if blank" /></div>' +
+              '<button type="submit" id="nu-submit-btn" class="btn btn-primary">Create &amp; Email Password</button>' +
             '</form></div></div>' +
             '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead><tbody>' +
             usrs.map(function (u) {
               return '<tr><td style="font-weight:600;">' + esc(u.full_name) + '</td><td>' + esc(u.email) + '</td><td>' + ui.badge(cfg.formatStatusLabel(u.role), "navy") + '</td><td>' + ui.badge(u.is_active ? "Active" : "Disabled", u.is_active ? "success" : "danger") + '</td></tr>';
             }).join("") + '</tbody></table></div></div>';
-          bindPasswordToggles(panel);
           document.getElementById("adm-new-user").addEventListener("submit", async function (e) {
             e.preventDefault();
+            var nuBtn = document.getElementById("nu-submit-btn");
+            setButtonLoading(nuBtn, true, "Creating...", "Create & Email Password");
             try {
-              await api.apiFetch("/users", { method: "POST", body: JSON.stringify({ full_name: document.getElementById("nu-name").value, email: document.getElementById("nu-email").value, password: document.getElementById("nu-pass").value, role_code: "public_citizen" }) });
-              toast.show("User Created", "New user added.", "success");
+              var pwdVal = document.getElementById("nu-pass").value.trim();
+              var created = await api.apiFetch("/users", {
+                method: "POST",
+                body: JSON.stringify({
+                  full_name: document.getElementById("nu-name").value.trim(),
+                  email: document.getElementById("nu-email").value.trim(),
+                  password: pwdVal || null,
+                  role_code: document.getElementById("nu-role").value,
+                }),
+              });
+              toast.show(
+                "Account Created",
+                created.email_sent
+                  ? "Temporary password emailed to " + created.email + "."
+                  : "Account created for " + created.email + " (email delivery skipped).",
+                created.email_sent ? "success" : "info"
+              );
               loadTab();
-            } catch (err) { toast.show("Error", err.message, "danger"); }
+            } catch (err) {
+              toast.show("Error", err.message, "danger");
+              setButtonLoading(nuBtn, false, "Creating...", "Create & Email Password");
+            }
           });
         } else if (activeTab === "roles") {
           var roles = await api.apiFetch("/users/roles");
@@ -1147,9 +1176,64 @@
     }
   }
 
+  function renderSetPassword(root) {
+    var user = api.getStoredUser();
+    if (!api.getStoredToken() || !user) {
+      root.innerHTML = "";
+      global.location.hash = "#/login";
+      return;
+    }
+    root.innerHTML = renderAuthShell({
+      iconSvg: LOCK_SVG,
+      title: "Set your new password",
+      subtitle: "First-time login requires setting a personal password for " + (user.email || "your account"),
+      bodyHtml:
+        '<form id="set-pwd-form" class="stack">' +
+          renderPasswordField({ id: "sp-new", label: "New Password", placeholder: "Minimum 8 characters", autocomplete: "new-password", minlength: 8 }) +
+          renderPasswordField({ id: "sp-confirm", label: "Confirm New Password", placeholder: "Re-enter new password", autocomplete: "new-password", minlength: 8 }) +
+          '<div id="sp-feedback"></div>' +
+          '<button type="submit" id="sp-submit-btn" class="btn btn-primary" style="width:100%;">Save Password &amp; Continue</button>' +
+        '</form>',
+    });
+    bindAuthShellEvents(root);
+
+    var fb = document.getElementById("sp-feedback");
+    var btn = document.getElementById("sp-submit-btn");
+    document.getElementById("set-pwd-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var p1 = document.getElementById("sp-new").value;
+      var p2 = document.getElementById("sp-confirm").value;
+      if (p1 !== p2) {
+        setInlineFeedback(fb, "Passwords do not match.", "danger");
+        return;
+      }
+      setInlineFeedback(fb, "");
+      setButtonLoading(btn, true, "Saving...", "Save Password & Continue");
+      try {
+        await api.apiFetch("/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({ new_password: p1 }),
+        });
+        try {
+          var stored = api.getStoredUser() || {};
+          stored.must_change_password = false;
+          if (localStorage.getItem("jan_nidhi_user")) localStorage.setItem("jan_nidhi_user", JSON.stringify(stored));
+          if (sessionStorage.getItem("jan_nidhi_user")) sessionStorage.setItem("jan_nidhi_user", JSON.stringify(stored));
+        } catch (err2) {}
+        toast.show("Password Set", "Your new password is active.", "success");
+        global.location.hash = isAdminRole(user.role) ? "#/admin" : "#/dashboard";
+      } catch (err) {
+        setInlineFeedback(fb, err.message, "danger");
+        toast.show("Error", err.message, "danger");
+        setButtonLoading(btn, false, "Saving...", "Save Password & Continue");
+      }
+    });
+  }
+
   global.JanNidhiPagesAuthAdmin = {
     login: renderLogin,
     signup: renderSignup,
+    setPassword: renderSetPassword,
     profile: renderProfile,
     admin: renderAdmin,
     privacy: renderPrivacy,

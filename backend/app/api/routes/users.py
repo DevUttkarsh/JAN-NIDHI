@@ -1,3 +1,4 @@
+import secrets
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -10,6 +11,8 @@ from app.core.security import hash_password
 from app.database.connection import get_db
 from app.models import Permission, Role, User
 from app.schemas.admin import AdminUserCreateRequest, AdminUserRoleUpdateRequest
+from app.services.email_service import send_email
+from app.services.email_templates import render_notification_email
 
 router = APIRouter(prefix="/users", tags=["Users & RBAC"])
 
@@ -46,7 +49,7 @@ def list_users(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_user(
+async def create_user(
     payload: AdminUserCreateRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -59,12 +62,15 @@ def create_user(
     if not role:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role code")
 
+    temp_password = (payload.password or "").strip() or f"JN-{secrets.token_hex(4).upper()}!"
+
     user = User(
         email=email_norm,
-        full_name=payload.full_name,
-        password_hash=hash_password(payload.password),
+        full_name=payload.full_name.strip(),
+        password_hash=hash_password(temp_password),
         role_id=role.id,
         is_active=True,
+        must_change_password=True,
     )
     db.add(user)
     db.flush()
@@ -78,7 +84,33 @@ def create_user(
         request=request,
     )
     db.commit()
-    return {"id": str(user.id), "email": user.email, "role": role.code}
+
+    body_text, body_html = render_notification_email(
+        badge="Account Created",
+        title="Your JAN NIDHI Temporary Password",
+        subtitle=f"An administrator has created your JAN NIDHI account ({role.name}).",
+        message="Use the temporary password below to sign in. You will be asked to set your own password immediately after your first login.",
+        details={
+            "Login Email": user.email,
+            "Assigned Role": role.name,
+            "Temporary Password": temp_password,
+            "Portal": "/#/login",
+        },
+    )
+    delivery = await send_email(
+        to_email=user.email,
+        subject="JAN NIDHI — Your Temporary Login Password",
+        body_text=body_text,
+        body_html=body_html,
+    )
+
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "role": role.code,
+        "must_change_password": True,
+        "email_sent": bool(delivery.get("sent")),
+    }
 
 
 @router.patch("/{user_id}/role")

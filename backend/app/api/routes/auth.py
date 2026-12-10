@@ -21,6 +21,7 @@ from app.core.security import (
 from app.database.connection import get_db
 from app.models import OtpCode, Role, User
 from app.schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     OtpRequestPayload,
     OtpRequestResponse,
@@ -78,6 +79,7 @@ def _token_response(user: User, role_code: str | None = None) -> TokenResponse:
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,
+        must_change_password=bool(user.must_change_password),
     )
 
 
@@ -300,6 +302,7 @@ def reset_password(payload: PasswordResetPayload, db: Session = Depends(get_db))
 
     _consume_valid_otp(db, target=target, otp_code=payload.otp_code)
     user.password_hash = hash_password(payload.new_password)
+    user.must_change_password = False
     db.commit()
     return {"message": "Password reset successfully. You can now sign in with your new password."}
 
@@ -360,8 +363,27 @@ def _serialize_user_summary(user: User) -> UserSummarySchema:
         preferred_language=user.preferred_language or "English",
         role=user.role.code,
         is_active=user.is_active,
+        must_change_password=bool(user.must_change_password),
         created_at=user.created_at.isoformat() if user.created_at else None,
     )
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.must_change_password:
+        if not payload.current_password or not verify_password(payload.current_password, current_user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Current password is incorrect.",
+            )
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    return {"message": "Password updated successfully.", "must_change_password": False}
 
 
 @router.get("/me", response_model=UserSummarySchema)
