@@ -51,6 +51,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True, index=True)
     phone_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True, index=True)
     full_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    aadhaar_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    photo_data: Mapped[str | None] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False, index=True

@@ -78,6 +78,12 @@ def ensure_runtime_auth_schema() -> None:
                 conn.execute(
                     text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number)")
                 )
+            if "dob" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN dob VARCHAR(20)"))
+            if "aadhaar_number" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN aadhaar_number VARCHAR(20)"))
+            if "photo_data" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN photo_data TEXT"))
             if dialect == "postgresql":
                 conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
 

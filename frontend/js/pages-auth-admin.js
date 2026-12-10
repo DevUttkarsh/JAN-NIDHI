@@ -519,6 +519,17 @@
       bodyHtml:
         '<form id="signup-form" class="stack">' +
           '<div><label class="field-label" for="su-name">Full Name</label><input id="su-name" class="input" required autocomplete="name" placeholder="Priya Verma" /></div>' +
+          '<div class="grid grid-2" style="gap:10px;">' +
+            '<div><label class="field-label" for="su-dob">Date of Birth</label><input id="su-dob" type="date" class="input" required /></div>' +
+            '<div><label class="field-label" for="su-aadhaar">Aadhaar Number (12 digits)</label><input id="su-aadhaar" type="text" inputmode="numeric" maxlength="12" pattern="\\d{12}" class="input mono" required placeholder="123456789012" /></div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label" for="su-photo">Citizen Photo</label>' +
+            '<div class="flex-row" style="gap:10px;align-items:center;">' +
+              '<img id="su-photo-preview" alt="Photo preview" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--border-color);display:none;" />' +
+              '<input id="su-photo" type="file" accept="image/*" class="input" style="padding:7px 10px;" />' +
+            '</div>' +
+          '</div>' +
           '<div>' +
             '<label class="field-label" for="su-email">Email</label>' +
             '<div class="input-action-row">' +
@@ -542,6 +553,37 @@
     var suFeedback = document.getElementById("su-feedback");
     var suSubmitBtn = document.getElementById("su-submit-btn");
     var suCooldown = createOtpCooldown(suOtpBtn, "Resend OTP");
+    var suPhotoInput = document.getElementById("su-photo");
+    var suPhotoPreview = document.getElementById("su-photo-preview");
+    var suPhotoData = null;
+
+    if (suPhotoInput) {
+      suPhotoInput.addEventListener("change", function () {
+        var file = suPhotoInput.files && suPhotoInput.files[0];
+        if (!file) {
+          suPhotoData = null;
+          suPhotoPreview.style.display = "none";
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var img = new Image();
+          img.onload = function () {
+            var maxDim = 200;
+            var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            suPhotoData = canvas.toDataURL("image/jpeg", 0.8);
+            suPhotoPreview.src = suPhotoData;
+            suPhotoPreview.style.display = "block";
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     suOtpBtn.addEventListener("click", async function () {
       if (suCooldown.isActive()) return;
@@ -586,6 +628,9 @@
           method: "POST",
           body: JSON.stringify({
             full_name: document.getElementById("su-name").value.trim(),
+            dob: document.getElementById("su-dob").value || null,
+            aadhaar_number: document.getElementById("su-aadhaar").value.trim() || null,
+            photo_data: suPhotoData,
             email: document.getElementById("su-email").value.trim(),
             password: document.getElementById("su-pass").value,
             otp_code: suOtpInput.value.trim() || null,
@@ -641,6 +686,7 @@
     { id: "verification", label: "Verifications", roles: ["data_reviewer", "data_administrator", "super_administrator"] },
     { id: "quality", label: "Quality Reports", roles: ["data_reviewer", "data_administrator", "super_administrator"] },
     { id: "feedback", label: "Citizen Feedback", roles: ["data_administrator", "super_administrator"] },
+    { id: "citizens", label: "Citizens", roles: ["super_administrator"] },
     { id: "users", label: "Users & Roles", roles: ["super_administrator"] },
     { id: "audit", label: "Audit Logs", roles: ["super_administrator"] },
     { id: "settings", label: "Settings & AI", roles: ["super_administrator"] },
@@ -725,6 +771,42 @@
               ui.kpiCard({ label: "Last Sync", value: cfg.formatDateTime(ov.last_synchronization), icon: "refresh-cw", variant: "green" }) +
             '</div>' +
             toast.alert("Background Scheduler: " + (ov.background_job_status || "Active (10h auto-sync)"), "success", "System Operational");
+        } else if (activeTab === "citizens") {
+          var allUsers = await api.apiFetch("/users");
+          var citizens = (allUsers || []).filter(function (u) { return u.role === "public_citizen"; });
+          panel.innerHTML =
+            '<div class="card">' +
+              '<div class="card-header flex-between"><div><h3 class="card-title">Registered Citizens (' + citizens.length + ')</h3><p class="card-desc">Citizen profiles with DOB, Aadhaar, and photo</p></div>' +
+              '<input id="adm-cit-search" class="input" style="max-width:260px;" placeholder="Search name, email, Aadhaar..." /></div>' +
+              '<div class="table-wrap"><table class="data-table"><thead><tr><th>Photo</th><th>Full Name</th><th>Email</th><th>DOB</th><th>Aadhaar Number</th><th>Status</th><th>Joined</th></tr></thead><tbody id="adm-cit-tbody"></tbody></table></div>' +
+            '</div>';
+          function renderCitRows(q) {
+            var needle = (q || "").trim().toLowerCase();
+            var filtered = citizens.filter(function (c) {
+              return !needle || ((c.full_name || "") + " " + (c.email || "") + " " + (c.aadhaar_number || "")).toLowerCase().indexOf(needle) !== -1;
+            });
+            var tb = document.getElementById("adm-cit-tbody");
+            tb.innerHTML = filtered.length === 0
+              ? '<tr><td colspan="7" class="text-muted" style="text-align:center;padding:20px;">No citizens found.</td></tr>'
+              : filtered.map(function (c) {
+                  var avatar = c.photo_data
+                    ? '<img src="' + esc(c.photo_data) + '" alt="' + esc(c.full_name) + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--border-color);" />'
+                    : '<div style="width:36px;height:36px;border-radius:50%;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">' + esc((c.full_name || "C").charAt(0).toUpperCase()) + '</div>';
+                  return '<tr>' +
+                    '<td>' + avatar + '</td>' +
+                    '<td style="font-weight:600;">' + esc(c.full_name) + '</td>' +
+                    '<td>' + esc(c.email || "—") + '</td>' +
+                    '<td class="mono">' + esc(c.dob || "—") + '</td>' +
+                    '<td class="mono">' + esc(c.aadhaar_number || "—") + '</td>' +
+                    '<td>' + ui.badge(c.is_active ? "Active" : "Disabled", c.is_active ? "success" : "danger") + '</td>' +
+                    '<td>' + esc(cfg.formatDate(c.created_at)) + '</td>' +
+                  '</tr>';
+                }).join("");
+          }
+          renderCitRows("");
+          document.getElementById("adm-cit-search").addEventListener("input", function (e) {
+            renderCitRows(e.target.value);
+          });
         } else if (activeTab === "users") {
           var usrs = await api.apiFetch("/users");
           panel.innerHTML =
@@ -831,7 +913,7 @@
         } else if (activeTab === "feedback") {
           var fbs = await api.apiFetch("/admin/feedback");
           panel.innerHTML = '<div class="stack">' + fbs.map(function (f) {
-            return '<div class="card"><div class="card-header flex-between"><div><h4 class="card-title">' + esc(f.subject) + '</h4><p class="card-desc">' + esc(f.citizen_name) + ' · ' + esc(f.category) + '</p></div>' + ui.badge(cfg.formatStatusLabel(f.status), cfg.statusVariant(f.status)) + '</div>' +
+            return '<div class="card"><div class="card-header flex-between"><div><h4 class="card-title">' + esc(f.subject) + '</h4><p class="card-desc">' + esc(f.citizen_name) + ' · ' + esc(f.category) + (f.project_code ? ' · Project: ' + esc(f.project_code) : '') + '</p></div>' + ui.badge(cfg.formatStatusLabel(f.status), cfg.statusVariant(f.status)) + '</div>' +
               '<div class="card-body stack"><p class="text-secondary" style="margin:0;">' + esc(f.message) + '</p>' +
               '<div class="flex-row"><input class="input" style="flex:1;" id="fb-resp-' + esc(f.id) + '" placeholder="Write admin response..." value="' + esc(f.admin_response || "") + '" /><button type="button" class="btn btn-sm btn-primary" data-fb-resolve="' + esc(f.id) + '">Resolve &amp; Save</button></div></div></div>';
           }).join("") + '</div>';

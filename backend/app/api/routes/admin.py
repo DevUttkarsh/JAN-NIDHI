@@ -336,12 +336,21 @@ def list_all_feedback(
     _: User = Depends(require_permission(PermissionCode.REVIEW_RECORDS)),
 ):
     items = list(db.scalars(select(Feedback).order_by(Feedback.created_at.desc())).all())
+    proj_ids = {f.project_id for f in items if f.project_id}
+    projs_by_id = (
+        {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(proj_ids))).all()}
+        if proj_ids
+        else {}
+    )
     return [
         {
             "id": str(f.id),
             "citizen_name": f.citizen_name,
             "citizen_email": f.citizen_email,
             "category": f.category,
+            "project_id": str(f.project_id) if f.project_id else None,
+            "project_code": projs_by_id[f.project_id].project_code if f.project_id in projs_by_id else None,
+            "project_name": projs_by_id[f.project_id].name if f.project_id in projs_by_id else None,
             "subject": f.subject,
             "message": f.message,
             "status": f.status,

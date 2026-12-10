@@ -23,6 +23,25 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=180)
     password: str = Field(min_length=8)
     otp_code: str | None = Field(default=None, min_length=6, max_length=6, pattern="^\\d{6}$")
+    dob: str | None = Field(default=None, max_length=20)
+    aadhaar_number: str | None = Field(default=None, max_length=20)
+    photo_data: str | None = Field(default=None, max_length=250000)
+
+    @model_validator(mode="after")
+    def validate_citizen_kyc(self):
+        if self.aadhaar_number is not None:
+            cleaned = self.aadhaar_number.strip().replace(" ", "").replace("-", "")
+            if cleaned == "":
+                self.aadhaar_number = None
+            elif not (cleaned.isdigit() and len(cleaned) == 12):
+                raise ValueError("Aadhaar number must be exactly 12 digits.")
+            else:
+                self.aadhaar_number = cleaned
+        if self.dob is not None and not self.dob.strip():
+            self.dob = None
+        if self.photo_data is not None and not self.photo_data.strip():
+            self.photo_data = None
+        return self
 
 
 class OtpRequestPayload(BaseModel):

@@ -674,7 +674,8 @@
       ? '<form id="feedback-form" class="stack">' +
           '<div><label class="field-label" for="fb-name">Your Name *</label><input id="fb-name" class="input" required value="' + esc((user && user.full_name) || "") + '" placeholder="e.g. Aarav Sharma" /></div>' +
           '<div><label class="field-label" for="fb-email">Email (for confirmation receipt)</label><input id="fb-email" type="email" class="input" value="' + esc((user && user.email) || "") + '" placeholder="you@example.com" /></div>' +
-          '<div><label class="field-label" for="fb-cat">Category</label><select id="fb-cat" class="select"><option value="general">General Feedback</option><option value="grievance">Project Delay / Grievance</option><option value="discrepancy">Fund Discrepancy</option><option value="suggestion">Platform Suggestion</option></select></div>' +
+          '<div><label class="field-label" for="fb-cat">Category</label><select id="fb-cat" class="select"><option value="general">General Feedback</option><option value="project">Project Issue (Select Project Number)</option><option value="grievance">Project Delay / Grievance</option><option value="discrepancy">Fund Discrepancy</option><option value="suggestion">Platform Suggestion</option></select></div>' +
+          '<div id="fb-project-wrap" style="display:none;"><label class="field-label" for="fb-project">Select Project Number *</label><select id="fb-project" class="select"><option value="">Loading projects...</option></select></div>' +
           '<div><label class="field-label" for="fb-subject">Subject *</label><input id="fb-subject" class="input" required placeholder="Brief summary" /></div>' +
           '<div><label class="field-label" for="fb-message">Detailed Message *</label><textarea id="fb-message" class="textarea" required placeholder="Describe the project, state, or concern..."></textarea></div>' +
           '<button type="submit" id="fb-submit-btn" class="btn btn-primary" style="width:100%;">Submit Feedback</button>' +
@@ -722,18 +723,52 @@
 
     var fbForm = document.getElementById("feedback-form");
     if (fbForm) {
+      var fbCat = document.getElementById("fb-cat");
+      var fbProjWrap = document.getElementById("fb-project-wrap");
+      var fbProjSel = document.getElementById("fb-project");
+      var projectsLoaded = false;
+
+      async function ensureProjectsLoaded() {
+        if (projectsLoaded || !fbProjSel) return;
+        try {
+          var pRes = await api.apiFetch("/projects?limit=200");
+          var pItems = Array.isArray(pRes) ? pRes : (pRes.items || []);
+          fbProjSel.innerHTML = '<option value="">-- Choose Project Number --</option>' +
+            pItems.map(function (p) {
+              return '<option value="' + esc(p.id) + '">' + esc(p.project_code) + ' — ' + esc(p.name) + '</option>';
+            }).join("");
+          projectsLoaded = true;
+        } catch (err) {
+          fbProjSel.innerHTML = '<option value="">Unable to load projects</option>';
+        }
+      }
+
+      function toggleProjectPicker() {
+        var val = fbCat ? fbCat.value : "general";
+        var needsProj = val === "project" || val === "grievance" || val === "discrepancy";
+        if (fbProjWrap) fbProjWrap.style.display = needsProj ? "block" : "none";
+        if (fbProjSel) fbProjSel.required = val === "project";
+        if (needsProj) ensureProjectsLoaded();
+      }
+      if (fbCat) {
+        fbCat.addEventListener("change", toggleProjectPicker);
+        toggleProjectPicker();
+      }
+
       fbForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       var btn = document.getElementById("fb-submit-btn");
       btn.disabled = true;
       btn.textContent = "Submitting...";
       try {
+        var selectedProjId = (fbProjWrap && fbProjWrap.style.display !== "none" && fbProjSel) ? (fbProjSel.value || null) : null;
         var res = await api.apiFetch("/feedback", {
           method: "POST",
           body: JSON.stringify({
             citizen_name: document.getElementById("fb-name").value.trim(),
             citizen_email: document.getElementById("fb-email").value.trim() || null,
             category: document.getElementById("fb-cat").value,
+            project_id: selectedProjId,
             subject: document.getElementById("fb-subject").value.trim(),
             message: document.getElementById("fb-message").value.trim(),
           }),
