@@ -1,3 +1,4 @@
+import re
 from html import escape
 from uuid import UUID
 
@@ -61,11 +62,13 @@ def view_document_dossier(document_id: UUID, db: Session = Depends(get_db)):
     src_name = escape(src.name if src else "Official Government Portal")
     pub_date = escape(doc.published_date.isoformat() if doc.published_date else "Not specified")
     extracted = escape(doc.extracted_text or "No extracted text available for this record.")
-    ext_url = escape(doc.source_url or doc.file_url or "")
+    raw_ext_url = (doc.source_url or doc.file_url or "").strip()
+    is_placeholder = not raw_ext_url or bool(re.search(r"/documents/JN-[A-Z0-9-]+\.pdf$", raw_ext_url, re.IGNORECASE))
+    ext_url = escape(raw_ext_url)
     ext_link = (
         f'<p><strong>Source Reference URL:</strong> <a href="{ext_url}" target="_blank" rel="noopener">{ext_url}</a></p>'
-        if ext_url
-        else ""
+        if not is_placeholder
+        else "<p><em>Archived in local JAN NIDHI database.</em></p>"
     )
 
     html = f"""<!DOCTYPE html>

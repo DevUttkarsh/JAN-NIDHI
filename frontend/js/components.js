@@ -520,6 +520,7 @@
       var docTypeLabel = cfg.formatStatusLabel(doc.document_type || "report");
       var verLabel = cfg.formatStatusLabel(doc.verification_status || "unverified");
       var extUrl = doc.source_url || doc.file_url;
+      var isPlaceholderPdf = !extUrl || /\/documents\/JN-[A-Z0-9-]+\.pdf$/i.test(extUrl);
 
       bodyEl.innerHTML =
         '<div class="flex-row" style="gap:8px;flex-wrap:wrap;">' +
@@ -540,7 +541,9 @@
         '</div>' +
         '<div class="flex-row" style="gap:10px;flex-wrap:wrap;margin-top:4px;">' +
           '<a href="' + esc(viewUrl) + '" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i data-lucide="printer" style="width:14px;height:14px;"></i> Open Printable Dossier</a>' +
-          (extUrl ? '<a href="' + esc(extUrl) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><i data-lucide="external-link" style="width:14px;height:14px;"></i> External Source URL</a>' : '') +
+          (!isPlaceholderPdf
+            ? '<a href="' + esc(extUrl) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><i data-lucide="external-link" style="width:14px;height:14px;"></i> External Source URL</a>'
+            : '<span class="text-xs text-muted">Archived in local JAN NIDHI database</span>') +
         '</div>';
       refreshIcons(bodyEl);
     } catch (err) {
